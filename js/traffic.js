@@ -16,6 +16,7 @@
   G.TYPE_IDS = Object.keys(G.TYPES);
   const WT = G.TYPE_IDS.reduce((a, k) => a + G.TYPES[k].w, 0);
   const MAX = 46;
+  const FLASH = G.FLASH = 1.5, SIGNAL = 3 / FLASH;   // indicator flashes a second, and how long a driver signals before moving over: three flashes
 
   class Traffic {
     constructor(seed) { this.r = G.rng(seed || 1); this.list = []; this.events = []; for (let i = 0; i < MAX; i++) this.list.push({ on: false, id: i }); this.level = 0; this.t = 0; }
@@ -28,7 +29,7 @@
       const d = R.lanes[lane] * dir, hl = T.L / 2;
       for (const q of this.list) if (q.on && q.dir === dir && (Math.abs(q.d - d) < 2.4 || Math.abs(q.dTo - d) < 2.4) && Math.abs(q.s - s) < q.hl + hl + 16) return null;
       const v0 = r.range(T.v[0], T.v[1]) / 3.6 * [1.10, 1.0, 0.9][lane];
-      Object.assign(o, { on: true, type, dir, lane, s, d, dFrom: d, dTo: d, lc: 0, blink: 0, wait: 0, think: r() * 1.5, v: v0, v0, a: 0, psi: 0, hl, hw: T.W / 2, H: T.H, m: T.m,
+      Object.assign(o, { on: true, type, dir, lane, s, d, dFrom: d, dTo: d, lc: 0, blink: 0, lamp: 0, wait: 0, think: r() * 1.5, v: v0, v0, a: 0, psi: 0, hl, hw: T.W / 2, H: T.H, m: T.m,
         brake: 0, spin: r() * 6, hit: false, vs: 0, vd: 0, w: 0, hitT: 0, passed: s < (this.ps || 0), color: r(), near: 99, wob: r() * 9, uid: (this.uid = (this.uid || 0) + 1), honk: 0 });
       return o;
     }
@@ -45,7 +46,7 @@
       for (const o of L) {
         if (!o.on) continue;
         if (o.s < ps - 190 || o.s > ps + 760) { o.on = false; continue; }
-        if (o.hit) { this.slide(o, dt); continue; }
+        if (o.hit) { this.slide(o, dt); this.lamps(o); continue; }
         // Follow the vehicle ahead (intelligent driver model)
         let gap = 1e3, lv = 0, lead = null;
         const see = q => {
@@ -68,30 +69,33 @@
           if ((slow || drift) && o.wait <= 0) {
             const opts = [o.lane - 1, o.lane + 1].filter(l => l >= 0 && l < 3 && !(l === 0 && o.m > 9000));
             let best = null, bs = slow ? gap + 10 : 40;
-            for (const l of opts) { const f = this.room(o, l, car); if (f > bs) { bs = f; best = l; } }
-            if (best !== null) { o.next = best; o.lc = 0.001; o.dFrom = o.d; o.dTo = R.lanes[best] * o.dir; o.blink = Math.sign(o.dTo - o.d); o.wait = 5; }
+            for (const l of opts) { const f = this.room(o, l, car, SIGNAL); if (f > bs) { bs = f; best = l; } }
+            if (best !== null) { o.next = best; o.lc = 0.001; o.dFrom = o.d; o.dTo = R.lanes[best] * o.dir; o.blink = Math.sign(o.dTo - o.d); o.wait = 6; }
           }
         }
         o.wait -= dt;
         const pd = o.d;
         if (o.lc > 0) {
-          const pre = lerp(1.3, 0.75, aggr), dur = lerp(3.0, 2.1, aggr); o.lc += dt;
-          if (o.lc < pre) { if (this.room(o, o.next, car) < 0) { o.lc = 0; o.dTo = o.d; o.blink = 0; } }   // someone moved in: give up
-          else { const t = sat((o.lc - pre) / dur); o.d = lerp(o.dFrom, o.dTo, t * t * (3 - 2 * t)); if (t >= 1) { o.lc = 0; o.lane = o.next; o.blink = 0; } }
+          const dur = lerp(3.0, 2.1, aggr); o.lc += dt;
+          if (o.lc < SIGNAL) { if (this.room(o, o.next, car, SIGNAL - o.lc) < 0) { o.lc = 0; o.dTo = o.d; o.blink = 0; } }   // someone moved in: give up
+          else { const t = sat((o.lc - SIGNAL) / dur); o.d = lerp(o.dFrom, o.dTo, t * t * (3 - 2 * t)); if (t >= 1) { o.lc = 0; o.lane = o.next; o.blink = 0; } }
         } else o.d = lerp(o.d, R.lanes[o.lane] * o.dir + Math.sin(this.t * 0.5 + o.wob) * 0.14, sat(dt * 0.8));
         o.psi = o.v > 1 ? clamp((o.d - pd) / dt / o.v, -0.2, 0.2) * o.dir : 0;
         const k = opt.k || 0; o.s += o.dir * o.v * dt / (1 - k * o.d); o.spin += o.v / 0.33 * dt;
-        this.watch(o, car, dt);
+        this.lamps(o); this.watch(o, car, dt);
       }
       this.carCar(dt);
     }
-    room(o, lane, car) {
+    /* Which indicators are lit at this moment, as the driver would say it: -1 left, 1 right, 2 both, 0 none */
+    lamps(o) { o.lamp = o.blink && (o.hit ? o.hitT : o.lc) * FLASH % 1 < 0.5 ? (o.blink === 2 ? 2 : o.blink * o.dir) : 0; }
+    /* Free road ahead in another lane, or -1 if there is no room for a car that will move over in "wait" seconds */
+    room(o, lane, car, wait) {
       const d = G.ROAD.lanes[lane] * o.dir; let ahead = 200;
       const chk = q => {
         if (Math.abs(q.d - d) > 2.5 && !(q.lc > 0 && Math.abs(q.dTo - d) < 2.5)) return true;
         const g = (q.s - o.s) * o.dir, body = q.hl + o.hl;
-        if (g > 0) { const free = g - body; if (free < 7 + Math.max(0, o.v - q.v) * 1.6) return false; ahead = Math.min(ahead, free); }
-        else if (-g - body < 6 + Math.max(0, q.v - o.v) * (q.player ? 1.5 : 1.9)) return false;
+        if (g > 0) { const free = g - body; if (free < 7 + Math.max(0, o.v - q.v) * (1.6 + wait)) return false; ahead = Math.min(ahead, free); }
+        else if (-g - body < 6 + Math.max(0, q.v - o.v) * ((q.player ? 1.5 : 1.9) + wait)) return false;
         return true;
       };
       for (const q of this.list) if (q.on && q !== o && q.dir === o.dir && !chk(q)) return -1;

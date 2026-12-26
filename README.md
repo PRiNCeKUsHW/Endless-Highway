@@ -39,7 +39,7 @@ Good to know:
 - To use another repository, upload everything here and keep the folders as they are. `index.html` has to be at the top level.
 - All paths are relative, so the game also works from a subfolder and on any other static host.
 - Keep the empty `.nojekyll` file. It tells GitHub to publish the files exactly as they are.
-- When you change a file, also raise the number after `?v=` in `index.html` (every `?v=2` becomes `?v=3`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
+- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=3` becomes `?v=4`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
 
 ## Controls
 
@@ -66,7 +66,7 @@ The game pauses by itself when you switch tabs. On a phone you can slide your th
 - **Stages** go up every 1.5 km, and traffic gets denser the further you go.
 - **Weather and time of day** change while you drive. Rain cuts grip and lengthens braking. You can also fix both in the settings.
 
-Traffic keeps left, as in India. Cars, vans, buses, trucks and motorcycles keep their distance, indicate, change lanes and brake for each other.
+Traffic keeps left, as in India. Cars, vans, buses, trucks and motorcycles keep their distance, change lanes and brake for each other. Before one of them moves over, it flashes its indicator three times on that side, so watch for the amber lamp.
 
 ### Cars
 

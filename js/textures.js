@@ -100,8 +100,9 @@
       X.leaf = bleed(c, [44, 74, 32]);
     },
     () => { X.signs = makeSigns(); },
-    () => {   // Soft round sprite, smoke puff, blurred rim
+    () => {   // Soft round sprite, lit indicator (solid in the middle), smoke puff, blurred rim
       let c = X.canvas(128, 128), g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.25, 'rgba(255,255,255,.5)'); q.addColorStop(.6, 'rgba(255,255,255,.1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); X.glow = X.fromCanvas(c);
+      c = X.canvas(64, 64); g = c.getContext('2d'); q = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [k, v] of [[0, '255,255,255,1'], [.16, '236,226,200,1'], [.32, '116,100,30,.97'], [.43, '112,130,60,.42'], [.64, '112,170,100,.10'], [1, '112,180,120,0']]) q.addColorStop(k, `rgba(${v})`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); X.lamp = X.fromCanvas(c);
       c = X.canvas(64, 128); g = c.getContext('2d'); const sd = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const a = Math.max(0, Math.abs(x / 63 - .5) * 2 - .52) / .48, b = Math.max(0, Math.abs(y / 127 - .5) * 2 - .66) / .34; sd.data[(y * 64 + x) * 4 + 3] = 235 * Math.pow(Math.max(0, 1 - Math.hypot(a, b)), 1.4); } g.putImageData(sd, 0, 0); X.shade = X.fromCanvas(c);
       const n = 128, a = field(n, (x, y) => pf(x * 4, y * 4, 4, 5, 12));
       X.puff = data(n, (i, d, o) => { const x = (i % n) / n - .5, y = ((i / n) | 0) / n - .5, R = Math.sqrt(x * x + y * y) * 2; d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = G.sat((1 - R) * 1.3 + a[i] * 1.5 * (1 - R)) * G.sat((1 - R) * 4) * 255; });

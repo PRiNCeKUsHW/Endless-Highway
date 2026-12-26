@@ -66,6 +66,11 @@
     }
   };
   for (const k in SHAPES) { const s = SHAPES[k]; if (s.from) SHAPES[k] = Object.assign({}, SHAPES[s.from], s); }
+  /* Indicator lenses on traffic, in metres: inner edge, outer edge, bottom, top. First at the back, then at the front. */
+  const TURN = {
+    sedan: [[.53, .87, .575, .655], [.56, .80, .455, .515]], hatch: [[.51, .84, .585, .665], [.53, .77, .465, .525]], suv: [[.58, .96, .660, .745], [.60, .88, .565, .630]], van: [[.83, .94, 1.27, 1.43], [.64, .90, .59, .67]],
+    bus: [[.88, 1.08, 1.40, 1.62], [.66, 1.06, .62, .70]], truck: [[1.01, 1.19, .85, 1.02], [.82, 1.12, 1.15, 1.23]], bike: [[.16, .25, .80, .88], [.20, .28, .92, .98]]
+  };
 
   /* ---------- texture layout: one sheet with side, top, front, rear and cabin charts ---------- */
   function sheet(L, H, W, both) {   // both: the two sides get their own charts, so lettering reads properly on each
@@ -203,7 +208,12 @@
     if (r === 'hoop') { P.draw('R', [B(-.1, .66), B(.93, .60), B(.93, .96), B(-.1, .92)], mix(GLOSS, { round: .04 })); tail([B(.42, .70), B(.84, .67), B(.89, .77), B(.85, .89), B(.46, .87), B(.42, .70)], RUN, .022, { curve: true }); tail([B(.50, .79), B(.81, .775)], BR, .042); tail([B(0, .80), B(.40, .80)], [.5, .8, 0], .012); sT([[Z(.95), side(.96, .76)], [Z(1), side(1, .72)]], RUN, { line: .03 }); }
     if (r === 'why') { P.draw('R', [B(-.1, .34), B(.82, .36), B(.90, .56), B(.88, .90), B(-.1, .86)], mix(MESH, { round: .04 })); for (const [x, k] of [[.44, 1], [.62, 1], [.79, .8]]) { tail([B(x, .70), B(x - .06, .82)], RUN, .022); tail([B(x, .70), B(x + .07, .82)], RUN, .022); tail([B(x, .70), B(x + .005, .58)], BR, .028); void k; } tail([B(.40, .90), B(1.02, .905)], BR, .014); sT([[Z(.95), side(.95, .78)], [Z(.985), side(1, .70)], [Z(1.01), side(1, .78)]], RUN); }
     if (r === 'line') { P.draw('R', [B(-.1, .10), B(.62, .14), B(.75, .38), B(.72, .82), B(-.1, .84)], mix(MESH, { round: .06 })); tail([B(-.1, .70), B(.86, .70), B(1.04, .60)], RUN, .024, { curve: true }); tail([B(-.1, .755), B(.86, .755), B(1.05, .66)], BR, .014, { curve: true }); for (let i = 0; i < 4; i++) P.gap('R', [B(0, .22 + i * .1), B(.9, .24 + i * .1)], { line: .012, col: '#1c1e21', m: [.55, .35, .6] }); sT([[Z(.95), side(.95, .72)], [Z(1.01), side(1, .62)]], RUN); }
-    if (sp.van) paintVan(P, sp, L, Z, zf, zr, R); if (sp.bus) paintBus(P, sp, L, zf, zr); if (sp.truck) paintTruck(P, sp, L, zf);
+    if (sp.van) paintVan(P, sp, L, Z, zf, zr, R); if (sp.bus) paintBus(P, sp, L, zf, zr); if (sp.truck) paintTruck(P, sp, L, zf); if (sp.turn) paintTurn(P, sp, L);
+  }
+  function paintTurn(P, sp, L) {   // carried round the corner, so it also shows from the next lane
+    const box = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]], lens = e => ({ col: '#c8650c', m: [.62, .12, .05], e }), [r, f] = sp.turn;
+    if (!sp.truck) { P.draw('R', box(r[0] - .02, r[1] + .3, r[2] - .015, r[3] + .015), GLOSS); P.draw('S', box(L / 2 - .24, L / 2 + .1, r[2] - .015, r[3] + .015), GLOSS); P.draw('R', box(r[0], r[1] + .3, r[2], r[3]), lens([0, 0, 1])); P.draw('S', box(L / 2 - .22, L / 2 + .1, r[2], r[3]), lens([0, 0, 1])); }
+    P.draw('F', box(f[0] - .015, f[1] + .015, f[2] - .012, f[3] + .012), GLOSS); P.draw('F', box(...f), lens([1, 0, 0]));
   }
   const WARM = [.8, .55, 0];
   function paintVan(P, sp, L, Z, zf, zr, R) {
@@ -215,7 +225,7 @@
     P.draw('S', [[-L / 2 + .55, 1.55], [L / 2 - .5, 1.55], [L / 2 - .5, 2.62], [-L / 2 + .25, 2.62]], mix(GLASS, { round: .08 })); for (let i = 1; i < 7; i++) { const z = lerp(-L / 2 + 1.4, L / 2 - .5, i / 7); P.draw('S', [[z - .03, 1.5], [z + .03, 1.5], [z + .03, 2.66], [z - .03, 2.66]], { col: '#17191b', m: [.6, .4, 0] }); }
     P.draw('S', [[-L / 2 - .1, .3], [L / 2 + .1, .3], [L / 2 + .1, .62], [-L / 2 - .1, .62]], { col: '#2a2d30', m: [.45, .5, 0] }); P.draw('S', [[-L / 2 + 1.2, .75], [-L / 2 + 3.4, 1.42], [L / 2 + .1, 1.42], [L / 2 + .1, 1.0], [-L / 2 + 3.8, 1.0], [-L / 2 + 2.6, .75]], { col: '#d08a1c', m: [.5, .34, .2] }); P.text('S', 'HILL LINE', .8, 2.88, .30, '#1b2a3a'); for (const z of [zf, zr]) P.circle('S', z, sp.R, sp.R * 1.2, TRIM);
     P.draw('F', [[0, 1.25], [1.12, 1.25], [1.08, 2.62], [0, 2.66]], mix(GLASS, { round: .12 })); P.draw('F', [[0, 2.72], [.8, 2.72], [.8, 2.98], [0, 2.98]], { col: '#0a0a0a', e: [0, 0, 0] }); P.draw('F', [[.62, .72], [1.08, .74], [1.06, 1.0], [.64, .98]], mix(GLOSS, { round: .05 })); for (const x of [.74, .93]) P.circle('F', x, .86, .075, { col: '#dfe8f0', e: [0, 0, 1] });
-    P.draw('R', [[0, 1.75], [.95, 1.75], [.92, 2.70], [0, 2.72]], mix(GLASS, { round: .1 })); for (let i = 0; i < 6; i++) P.draw('R', [[0, .78 + i * .09], [.62, .78 + i * .09], [.62, .82 + i * .09], [0, .82 + i * .09]], MESH); P.draw('R', [[.86, .85], [1.10, .85], [1.10, 1.68], [.86, 1.68]], mix(GLOSS, { col: '#2a0504', round: .03 })); P.circle('R', .98, 1.02, .085, { col: '#8e0a08', e: WARM }); P.circle('R', .98, 1.26, .085, { col: '#8e0a08', e: [.2, 1, 0] }); P.circle('R', .98, 1.50, .07, { col: '#b5630f' }); P.draw('R', [[0, 2.86], [.3, 2.86]], { open: true, line: .05, col: '#8e0a08', e: [.1, 1, 0] });
+    P.draw('R', [[0, 1.75], [.95, 1.75], [.92, 2.70], [0, 2.72]], mix(GLASS, { round: .1 })); for (let i = 0; i < 6; i++) P.draw('R', [[0, .78 + i * .09], [.62, .78 + i * .09], [.62, .82 + i * .09], [0, .82 + i * .09]], MESH); P.draw('R', [[.86, .85], [1.10, .85], [1.10, 1.68], [.86, 1.68]], mix(GLOSS, { col: '#2a0504', round: .03 })); P.circle('R', .98, 1.02, .085, { col: '#8e0a08', e: WARM }); P.circle('R', .98, 1.26, .085, { col: '#8e0a08', e: [.2, 1, 0] }); P.draw('R', [[0, 2.86], [.3, 2.86]], { open: true, line: .05, col: '#8e0a08', e: [.1, 1, 0] });
   }
   function paintTruck(P, sp, L, zf) {
     const cb = -L / 2 + 2.25, wd = { col: '#ffffff' }; void wd;
@@ -248,7 +258,9 @@
   }
 
   /* ---------- materials ---------- */
-  const uni = v => ({ value: v });
+  const uni = v => ({ value: v }), AMBER = 'vec3(4., .85, .04)';
+  // At night your headlights must not turn the back of a van into a white mirror that drowns its lamps
+  const DIM = 'float nite = max(uLamp, gTun); vec3 dd = reflectedLight.directDiffuse; reflectedLight.directDiffuse /= 1. + nite * 1.8 * max(dd.r, max(dd.g, dd.b)); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(mix(40., .4, nite)));';
   function bodyMat(maps, sp, L, inst, live) {
     const zf = -L / 2 + sp.fo, zr = zf + sp.wbv, U = { uArch: uni(new T.Vector4(zf, zr, sp.R * (sp.archY || 1), sp.R * (sp.truck || sp.bus ? 1.13 : 1.105))), uXin: uni(sp.W / 2 * .55), tE: uni(maps.E), uS: uni(new T.Vector4()), uLive: uni(null), uHurt: uni(0), uTunnel: uni(0), uHead: uni(0) };
     const m = new T.MeshPhysicalMaterial({ color: 0xffffff, map: maps.C, roughnessMap: maps.M, metalnessMap: maps.M, bumpMap: maps.M, bumpScale: 1.1, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .035, side: T.FrontSide });
@@ -265,10 +277,11 @@
         #endif
         float dirt = smoothstep(.55, .12, vO.y) * (.10 + .25 * uWet) * texture2D(tNoise, vO.zy * .5).r; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .08, .065), dirt);`,
       fRough: 'roughnessFactor = mix(roughnessFactor, .8, max(gScr, dirt)); metalnessFactor *= 1. - gScr * .4;',
-      fEmit: 'vec3 lt = texture2D(tE, vMapUv).rgb; float on = max(uLamp, gTun); totalEmissiveRadiance += vec3(1., .022, .010) * (lt.r * mix(.16, 1.7, on) + lt.g * vS.y * 7.5) + vec3(1., .96, .90) * lt.b * mix(1.4, 9., max(on, uHead));',
+      // Lamp map: red is the tail lamp and green the brake lamp at the back, blue the headlamp at the front. The indicator uses the colour left over at each end: blue at the back, red at the front.
+      fEmit: 'vec3 lt = texture2D(tE, vMapUv).rgb; float on = max(uLamp, gTun), aft = step(0., vO.z), turn = step(.3, max(vS.z * vO.x, vS.z - 1.5)); totalEmissiveRadiance += vec3(1., .022, .010) * (lt.r * mix(.16, 1.7, on) + lt.g * vS.y * 7.5) * aft + vec3(1., .96, .90) * lt.b * mix(1.4, 9., max(on, uHead)) * (1. - aft) + ' + AMBER + ' * mix(lt.r, lt.b, aft) * turn;',
       fMaps: live ? /* glsl */`
         { vec3 rv = toWorld(reflect(-geometryViewDir, geometryClearcoatNormal)); vec3 lc = textureLod(uLive, rv, .4 + gScr * 4.).rgb; clearcoatRadiance = min(lc, vec3(14.)); float edge = mix(.22, 1., smoothstep(.02, .42, dot(geometryClearcoatNormal, geometryViewDir))); clearcoatRadiance *= edge; vec3 r2 = toWorld(reflect(-geometryViewDir, geometryNormal)); radiance = mix(radiance, min(textureLod(uLive, r2, 1. + material.roughness * 6.).rgb, vec3(10.)), .75);
-          float rim = smoothstep(.0, .5, uRain); if (rim > .01) { float b = texture2D(tNoise, vO.zy * 7. + vO.x * 5.).b; clearcoatRadiance *= 1. + (b - .5) * rim * .8; } }` : ''
+          float rim = smoothstep(.0, .5, uRain); if (rim > .01) { float b = texture2D(tNoise, vO.zy * 7. + vO.x * 5.).b; clearcoatRadiance *= 1. + (b - .5) * rim * .8; } }` : DIM + ' clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(mix(40., 1.5, nite)));'
     });
     m.userData.u = U; return m;
   }
@@ -277,7 +290,7 @@
     G.mat(m, { key: 'part' + (inst ? 1 : 0), uniforms: U, defines: inst ? { INST: 1 } : { SELF: 1 }, vPars: 'attribute vec4 aM; varying vec4 vM, vS;\n#ifdef INST\nattribute vec4 iS; attribute vec3 aW;\n#else\nuniform vec4 uS;\n#endif',
       vPos: 'vM = aM;\n#ifdef INST\nvS = iS; if (aW.z > .5) { float c = cos(iS.x), s = sin(iS.x); vec2 q = transformed.yz - aW.xy; transformed.yz = aW.xy + vec2(q.x * c + q.y * s, -q.x * s + q.y * c); }\n#ifdef USE_INSTANCING_COLOR\nif (aM.w < .5 || aM.w > 1.5) vColor.xyz /= max(instanceColor.xyz, vec3(.001));\n#endif\n#else\nvS = uS;\n#endif', fPars: 'varying vec4 vM, vS; uniform vec3 uTint;',
       fColor: 'gTun = vS.w; gSun = 1. - gTun * .9; gEnv = 1. - .86 * gTun; gIrr += vec3(1., .74, .46) * gTun * 1.5;\n#ifndef INST\nif (vM.w > .5 && vM.w < 1.5) diffuseColor.rgb *= uTint;\n#endif',
-      fRough: 'roughnessFactor = vM.x; metalnessFactor = vM.y;', fEmit: 'totalEmissiveRadiance += vColor.rgb * vM.z; if (vM.w > 1.5) { float side = vM.w < 2.5 ? -1. : 1.; float on = (vS.z * side > .5 || vS.z > 1.5) && vS.z != 0. ? step(.5, fract(uTime * 1.6)) : 0.; if (vS.z > 1.5) on = step(.5, fract(uTime * 1.6)); totalEmissiveRadiance += vec3(1., .42, .04) * on * 9.; }' });
+      fRough: 'roughnessFactor = vM.x; metalnessFactor = vM.y;', fMaps: inst ? DIM : '', fEmit: 'totalEmissiveRadiance += vColor.rgb * vM.z; if (vM.w > 3.5) totalEmissiveRadiance += vec3(1., .022, .010) * (mix(.16, 1.7, max(uLamp, gTun)) + vS.y * 7.5); else if (vM.w > 1.5 && (vS.z > 1.5 || vS.z * (vM.w - 2.5) > .3)) totalEmissiveRadiance += ' + AMBER + ';' });
     m.userData.u = U; return m;
   };
   function mapsOf(P, small) { const o = { anisotropy: small ? 4 : 8 }; return { C: G.tex.fromCanvas(P.c[0].canvas, true, o), M: G.tex.fromCanvas(P.c[1].canvas, false, o), E: G.tex.fromCanvas(P.c[2].canvas, false, o) }; }
@@ -292,11 +305,13 @@
   function parts(sp, L, g, hi) {
     const zf = -L / 2 + sp.fo, zr = zf + sp.wbv, W = sp.W / 2, R = sp.R * 1.10, m = [.95, 0, 0, 0], top = curve(sp.top || [[0, 1], [1, 1]]), bot = curve(sp.bot || [[0, .6], [1, .7]]), Z = t => -L / 2 + t * L, sg = hi ? 18 : 8, w = curve(sp.w || [[0, 1.2], [1, 1.2]]);
     for (const z of [zf, zr]) for (const s of [-1, 1]) { const x0 = W * .52, x1 = W - .015, n = sg; for (let i = 0; i < n; i++) { const a0 = -.35 + i / n * 3.84, a1 = -.35 + (i + 1) / n * 3.84, p = (x, a) => [s * x, sp.R + Math.sin(a) * R, z + Math.cos(a) * R]; g.face(s > 0 ? [p(x0, a0), p(x1, a0), p(x1, a1), p(x0, a1)] : [p(x1, a0), p(x0, a0), p(x0, a1), p(x1, a1)], BLK, m); } const C = [s * x0, sp.R, z]; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283; g.face([C, [s * x0, sp.R + Math.sin(a0) * R, z + Math.cos(a0) * R], [s * x0, sp.R + Math.sin(a1) * R, z + Math.cos(a1) * R]], BLK, m); } }
+    if (sp.truck) for (const s of [-1, 1]) { const z = L / 2 - .05, [a, b, c, d] = sp.turn[0], y = (c + d) / 2; g.box(ID, s * .98, y, z - .05, .48, .24, .10, BLK, [.5, .2, 0, 0]); g.box(ID, s * (a + b) / 2, y, z, b - a, d - c, .04, [.55, .13, .006], [.2, 0, 0, s < 0 ? 2 : 3]); g.box(ID, s * .88, y, z, .22, d - c, .04, [.27, .004, .003], [.2, 0, 0, 4]); }
     if (sp.truck) { g.box(ID, 0, .88, .4, 1.0, .34, L - 1.6, [.05, .05, .055], [.8, .2, 0, 0]); g.box(ID, 0, .72, L / 2 - .12, 2.3, .14, .12, [.5, .1, .06], [.6, .2, 0, 0]); for (const s of [-1, 1]) g.box(ID, s * .95, .78, .6, .5, .5, 1.3, [.12, .12, .13], [.5, .6, 0, 0]); }
     for (const s of [-1, 1]) {   // mirrors
       const big = sp.bus || sp.truck, mt = sp.cab ? sp.cab.a + (sp.cab.b - sp.cab.a) * .17 : .13, my = sp.cab ? top(mt) + .10 : sp.van ? 1.42 : 2.2, mx = big ? W + .16 : sp.cab ? w(mt) + .045 : W + .12, mz = big ? -L / 2 + .15 : Z(mt);
       if (big) { g.box(ID, s * mx, my, mz, .10, .5, .22, BLK, [.4, .2, 0, 0]); g.box(ID, s * (W + .05), my + .2, mz, .2, .04, .04, BLK, [.5, .2, 0, 0]); } else { add3(g, new T.SphereGeometry(1, hi ? 18 : 8, hi ? 12 : 6), M4(s * mx, my, mz, 0, -s * .16, 0, .105, .062, .075), [1, 1, 1], [.28, .4, 0, 1]); g.box({ at: (x, y, z) => [s * mx + x, my + y, mz + z] }, 0, 0, .062, .155, .085, .012, [.5, .55, .6], [.03, 1, 0, 0]); g.box({ at: (x, y, z) => [s * mx + x, my + y, mz + z] }, -s * .13, -.05, 0, .17, .028, .05, BLK, [.4, .2, 0, 0]); }
-      const by = sp.bus ? 1.5 : sp.truck ? 1.02 : lerp(bot(1), top(1), .66), bx = (sp.w ? w(1) : 1.1) * .93, fy = sp.truck ? 1.2 : sp.bus ? .86 : lerp(bot(0), top(0), .60), fx = (sp.w ? w(0) : 1.1) * .95;   // indicators
+      if (!hi) continue;   // traffic has its indicators painted on
+      const by = lerp(bot(1), top(1), .66), bx = w(1) * .93, fy = lerp(bot(0), top(0), .60), fx = w(0) * .95;
       const zb = L / 2 - sp.sweep[1] * .80 + .012, zz = -L / 2 + sp.sweep[0] * .86 - .004; g.box(ID, s * bx * .97, by, zb, .06, .022, .05, [.35, .12, .02], [.2, 0, 0, s < 0 ? 2 : 3]); g.box(ID, s * fx * .97, fy, zz, .06, .02, .05, [.35, .14, .02], [.2, 0, 0, s < 0 ? 2 : 3]);
     }
     if (!hi) return;
@@ -350,7 +365,7 @@
     const g = new Geo(); g.w = []; const R = .31, S = (x, y, z, a, b, c, col, m, rx) => add3(g, new T.SphereGeometry(1, 12, 9), M4(x, y, z, rx || 0, 0, 0, a, b, c), col, m), tube = (a, b, r0, r1, c, m) => { const n = g.p.length / 3; g.tube(a, b, r0, r1, 8, c, m); while (g.w.length < g.p.length) g.w.push(0, 0, 0); void n; };
     for (const z of [-.68, .66]) { add3(g, new T.TorusGeometry(R - .05, .055, 8, 20), M4(0, R, z, 0, Math.PI / 2, 0), RUB, [.9, 0, 0, 0], [R, z, 1]); for (let i = 0; i < 5; i++) add3(g, new T.BoxGeometry(.03, R * 1.6, .025), M4(0, R, z, i * .628, 0, 0), RIMC, [.3, .9, 0, 0], [R, z, 1]); }
     const P = [1, 1, 1], pm = [.25, .3, 0, 1], K = [.03, .03, .035], jk = [.05, .055, .07]; S(0, .78, -.16, .17, .16, .34, P, pm); S(0, .80, .42, .13, .09, .34, K, [.6, 0, 0, 0]); S(0, .86, .74, .10, .07, .20, P, pm, .3); S(0, .52, 0, .17, .19, .30, [.2, .2, .21], [.4, .7, 0, 0]); S(0, .92, -.56, .15, .20, .17, P, pm, -.4); tube([.09, .85, -.50], [.09, .31, -.70], .03, .03, MET, [.3, .9, 0, 0]); tube([-.09, .85, -.50], [-.09, .31, -.70], .03, .03, MET, [.3, .9, 0, 0]); tube([.12, .32, .1], [.15, .46, .85], .035, .05, MET, [.25, .9, 0, 0]);
-    tube([-.34, 1.02, -.42], [.34, 1.02, -.42], .017, .017, K, [.5, 0, 0, 0]); S(0, 1.12, .16, .20, .31, .16, jk, [.8, 0, 0, 0], .42); S(0, 1.50, -.06, .135, .15, .165, [.85, .85, .87], [.12, .1, 0, 0]); S(0, 1.50, -.16, .10, .07, .09, [.02, .02, .025], [.05, 0, 0, 0]); for (const s of [-1, 1]) { tube([s * .19, 1.30, .04], [s * .27, 1.12, -.22], .065, .05, jk, [.8, 0, 0, 0]); tube([s * .27, 1.12, -.22], [s * .30, 1.03, -.42], .05, .04, jk, [.8, 0, 0, 0]); tube([s * .12, .88, .28], [s * .19, .72, -.10], .09, .07, [.04, .05, .09], [.9, 0, 0, 0]); tube([s * .19, .72, -.10], [s * .16, .36, .16], .06, .05, [.04, .05, .09], [.9, 0, 0, 0]); add3(g, new T.BoxGeometry(.05, .04, .05), M4(s * .17, .84, .84), [.35, .14, .02], [.2, 0, 0, s < 0 ? 2 : 3]); }
+    tube([-.34, 1.02, -.42], [.34, 1.02, -.42], .017, .017, K, [.5, 0, 0, 0]); S(0, 1.12, .16, .20, .31, .16, jk, [.8, 0, 0, 0], .42); S(0, 1.50, -.06, .135, .15, .165, [.85, .85, .87], [.12, .1, 0, 0]); S(0, 1.50, -.16, .10, .07, .09, [.02, .02, .025], [.05, 0, 0, 0]); for (const s of [-1, 1]) { tube([s * .19, 1.30, .04], [s * .27, 1.12, -.22], .065, .05, jk, [.8, 0, 0, 0]); tube([s * .27, 1.12, -.22], [s * .30, 1.03, -.42], .05, .04, jk, [.8, 0, 0, 0]); tube([s * .12, .88, .28], [s * .19, .72, -.10], .09, .07, [.04, .05, .09], [.9, 0, 0, 0]); tube([s * .19, .72, -.10], [s * .16, .36, .16], .06, .05, [.04, .05, .09], [.9, 0, 0, 0]); for (const [[a, b, c, d], z] of [[TURN.bike[0], .84], [TURN.bike[1], -.52]]) { add3(g, new T.BoxGeometry(b - a, d - c, .06), M4(s * (a + b) / 2, (c + d) / 2, z), [.55, .13, .006], [.2, 0, 0, s < 0 ? 2 : 3]); add3(g, new T.BoxGeometry(a, .02, .02), M4(s * a / 2, (c + d) / 2, z), K, [.6, 0, 0, 0]); } }
     add3(g, new T.BoxGeometry(.14, .05, .03), M4(0, .87, .93), [.9, .03, .02], [.2, 0, 1.6, 0]); add3(g, new T.SphereGeometry(.075, 12, 8), M4(0, .90, -.72, 0, 0, 0, 1, .8, .5), [1, .96, .9], [.1, 0, 2.2, 0]); while (g.w.length < g.p.length) g.w.push(0, 0, 0); return g;
   }
   class Fleet {
@@ -359,7 +374,7 @@
       for (const id of G.TYPE_IDS) {
         const TT = G.TYPES[id], set = this.sets[id] = { hi: [], lo: [] };
         if (id === 'bike') { const g = bikeGeo(), b = g.build(); b.setAttribute('aW', new T.Float32BufferAttribute(g.w, 3)); set.hi.push(this.inst(b, this.pm, n)); set.lo = set.hi; set.one = true; continue; }
-        const sp = norm(id, TT.L, TT.W), sh = sheet(sp.L, sp.H, sp.W, sp.truck || sp.bus), P = new Paint(sh, id === 'truck' || id === 'bus' ? 1024 : low ? 512 : 1024); paintCar(P, sp, sp.L); const mp = mapsOf(P, true), mat = bodyMat(mp, sp, sp.L, true, false); mat.bumpScale = .8; set.maps = mp; set.mat = mat; set.sp = sp;
+        const sp = norm(id, TT.L, TT.W); sp.turn = TURN[id]; const sh = sheet(sp.L, sp.H, sp.W, sp.truck || sp.bus), P = new Paint(sh, id === 'truck' || id === 'bus' ? 1024 : low ? 512 : 1024); paintCar(P, sp, sp.L); const mp = mapsOf(P, true), mat = bodyMat(mp, sp, sp.L, true, false); mat.bumpScale = .8; set.maps = mp; set.mat = mat; set.sp = sp;
         for (const [k, a, b] of [['hi', low ? 30 : 44, low ? 14 : 20], ['lo', 18, 9]]) {
           const bg = bodyGeo(sp, sp.L, sh, a, b), g = new Geo(); g.w = []; parts(sp, sp.L, g, false); while (g.w.length < g.p.length) g.w.push(0, 0, 0);
           const zf = -sp.L / 2 + sp.fo, zr = zf + sp.wbv, tx = sp.W / 2 - sp.tw / 2 - .015, wz = id === 'truck' ? [zf, zr, zr - 1.25] : [zf, zr]; if (k === 'hi') for (const z of wz) for (const s of [-1, 1]) { const w = wheel(sp.R, sp.tw, sp.rim, false), base = g.p.length / 3; for (let i = 0; i < w.p.length; i += 3) { g.p.push(w.p[i] * s + s * tx, w.p[i + 1] + sp.R, w.p[i + 2] + z); g.n.push(w.n[i] * s, w.n[i + 1], w.n[i + 2]); g.c.push(w.c[i], w.c[i + 1], w.c[i + 2]); g.w.push(sp.R, z, 1); } g.m.push(...w.m); for (const q of w.i) g.i.push(q + base); }
@@ -369,17 +384,23 @@
       }
       // Night glow: a soft sprite over each lamp and a pool of light on the road
       const q = new T.PlaneGeometry(1, 1); this.glow = new T.InstancedMesh(q, G.mat(new T.MeshBasicMaterial({ map: G.tex.glow, blending: T.AdditiveBlending, transparent: true, depthWrite: false }), { key: 'glow', defines: { HAZE_FADE: 1 } }), 200); const q2 = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.pool = new T.InstancedMesh(q2, G.mat(new T.MeshBasicMaterial({ map: G.tex.glow, blending: T.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'glow', defines: { HAZE_FADE: 1 } }), 100);
+      // A lit indicator gets a glare that covers what is behind it, so it still reads as amber on a white van in full sun or in your headlights
+      this.turn = new T.InstancedMesh(q, G.mat(new T.MeshBasicMaterial({ map: G.tex.lamp, transparent: true, depthWrite: false }), { key: 'glow', defines: { HAZE_FADE: 1 } }), 96);
       this.shade = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeMat(), 46); this.shade.renderOrder = 2;
-      for (const m of [this.glow, this.pool, this.shade]) { m.frustumCulled = false; m.count = 0; if (m !== this.shade) m.renderOrder = 20; m.setColorAt(0, new T.Color(1, 1, 1)); scene.add(m); }
+      for (const m of [this.glow, this.pool, this.turn, this.shade]) { m.frustumCulled = false; m.count = 0; if (m !== this.shade) m.renderOrder = 20; m.setColorAt(0, new T.Color(1, 1, 1)); scene.add(m); }
     }
     inst(g, m, n) { const o = new T.InstancedMesh(g, m, n), a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(T.DynamicDrawUsage); g.setAttribute('iS', a); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.setColorAt(0, new T.Color(1, 1, 1)); o.castShadow = true; o.customDepthMaterial = this.depth; o.receiveShadow = true; o.frustumCulled = false; o.count = 0; o.userData.s = a; this.scene.add(o); return o; }
-    update(list, path, org, cam) {
-      for (const k in this.sets) { const s = this.sets[k]; s.nh = s.nl = 0; } const night = G.U.uLamp.value, pt = {}, at = {}; let ng = 0, np = 0, ns = 0; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    update(list, path, org, cam, expo) {
+      for (const k in this.sets) { const s = this.sets[k]; s.nh = s.nl = 0; } const night = G.U.uLamp.value, pt = {}, at = {}; let ng = 0, np = 0, ns = 0, nt = 0; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
       for (const o of list) {
         if (!o.on) continue; path.at(o.s, at); path.point(o.s, o.d, 0, pt); const x = pt.x - org.x, y = pt.y - org.y + (o.hop || 0), z = pt.z - org.z, s = this.sets[o.type], dist = Math.hypot(x - cx, z - cz), hi = s.one || dist < 62, back = o.dir < 0 && !o.hit ? Math.PI : 0, th = at.th + o.psi + back;
         _e.set(Math.atan(at.g) * (back ? -1 : 1), -th, o.dir > 0 && o.type === 'bike' ? -o.psi * 4 : 0, 'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x, y, z), _q, _s1); const i = hi ? s.nh++ : s.nl++, set = hi ? s.hi : s.lo; if (i >= 26) { if (hi) s.nh--; else s.nl--; continue; }
-        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length], blink = o.blink === 2 ? 2 : o.blink * (o.dir > 0 ? 1 : -1); _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P);
-        for (const m of set) { m.setMatrixAt(i, _m); m.setColorAt(i, _c); m.userData.s.setXYZW(i, o.spin % 6.28318, o.brake, blink, tun); }
+        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length]; _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P);
+        for (const m of set) { m.setMatrixAt(i, _m); m.setColorAt(i, _c); m.userData.s.setXYZW(i, o.spin % 6.28318, o.brake, o.lamp, tun); }
+        if (o.lamp && nt < 95 && dist < 180) {
+          const front = (cx - x) * Math.sin(th) - (cz - z) * Math.cos(th) > 0, [a, b, c, d] = TURN[o.type][front ? 1 : 0], k = .45 / Math.max(dist, 1), sz = (.62 + dist * .021) * (1 + .5 * night) * sat((180 - dist) / 50);   // drawn a little nearer, clear of the bodywork; grows with distance so it can be seen from far behind
+          _mt.copy(_m); for (const sd of o.lamp === 2 ? [-1, 1] : [o.lamp]) { _p.set(sd * (a + b) / 2, (c + d) / 2, front ? -o.hl : o.hl).applyMatrix4(_mt); _p.lerp(cam.position, k); _m.compose(_p, cam.quaternion, _s.set(sz, sz, sz)); this.turn.setMatrixAt(nt, _m); this.turn.setColorAt(nt++, _c.setRGB(5, 1.05, .05).multiplyScalar(1 / expo)); }
+        }
         if (dist < 220 && ns < 46) { _m.compose(_p.set(x, y + .02, z), _q, _s.set(o.hw * 3.1, 1, o.hl * 2.45)); this.shade.setMatrixAt(ns++, _m); }
         const lit = Math.max(night, tun); if (lit > .05 && ng < 196) {
           const T0 = G.TYPES[o.type], fx = Math.sin(th), fz = -Math.cos(th), rx = Math.cos(th), rz = Math.sin(th), front = (cx - x) * fx + (cz - z) * fz > 0, off = (front ? 1 : -1) * (o.hl + .06), hy = o.type === 'truck' ? .97 : o.type === 'bus' ? (front ? .86 : 1.15) : o.type === 'van' ? .85 : o.type === 'suv' ? .82 : .68, hx = o.type === 'bike' ? 0 : T0.W * .38;
@@ -388,13 +409,13 @@
         }
       }
       for (const k in this.sets) { const s = this.sets[k]; const up = (set, n) => { for (const m of set) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.userData.s.needsUpdate = true; } } }; up(s.hi, s.nh); if (!s.one) up(s.lo, s.nl); }
-      this.shade.count = ns; this.shade.visible = ns > 0; this.shade.instanceMatrix.needsUpdate = true; this.glow.count = ng; this.pool.count = np; this.glow.visible = ng > 0; this.pool.visible = np > 0; if (ng) this.glow.instanceMatrix.needsUpdate = this.glow.instanceColor.needsUpdate = true; if (np) this.pool.instanceMatrix.needsUpdate = this.pool.instanceColor.needsUpdate = true;
+      this.shade.count = ns; this.shade.visible = ns > 0; this.shade.instanceMatrix.needsUpdate = true; this.turn.count = nt; this.turn.visible = nt > 0; if (nt) this.turn.instanceMatrix.needsUpdate = this.turn.instanceColor.needsUpdate = true; this.glow.count = ng; this.pool.count = np; this.glow.visible = ng > 0; this.pool.visible = np > 0; if (ng) this.glow.instanceMatrix.needsUpdate = this.glow.instanceColor.needsUpdate = true; if (np) this.pool.instanceMatrix.needsUpdate = this.pool.instanceColor.needsUpdate = true;
     }
-    dispose() { for (const m of [...this.meshes, this.glow, this.pool, this.shade]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } for (const k in this.sets) { const s = this.sets[k]; if (s.mat) s.mat.dispose(); for (const j in s.maps || {}) s.maps[j].dispose(); } this.pm.dispose(); this.depth.dispose(); this.glow.material.dispose(); this.pool.material.dispose(); this.shade.material.dispose(); }
+    dispose() { for (const m of [...this.meshes, this.glow, this.pool, this.turn, this.shade]) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } for (const k in this.sets) { const s = this.sets[k]; if (s.mat) s.mat.dispose(); for (const j in s.maps || {}) s.maps[j].dispose(); } this.pm.dispose(); this.depth.dispose(); this.glow.material.dispose(); this.pool.material.dispose(); this.turn.material.dispose(); this.shade.material.dispose(); }
     get meshes() { const a = []; for (const k in this.sets) a.push(...this.sets[k].hi, ...(this.sets[k].one ? [] : this.sets[k].lo)); return a; }
   }
   const PAL = ['#e9ebec', '#e9ebec', '#b9bec3', '#8b9197', '#3b4046', '#121417', '#8f1318', '#17386e', '#c8ccd0', '#5a6b4e', '#a8842c', '#6b1f2a', '#2b5f86', '#d9d4c8'], TRK = ['#c8541c', '#1f5fa8', '#b8961f', '#8a1c1c', '#23704a'], BUS = ['#e6e8ea', '#2f6fb0', '#c43a2a', '#e0b030'];
-  const _e = new T.Euler(), _q = new T.Quaternion(), _m = new T.Matrix4(), _p = new T.Vector3(), _s = new T.Vector3(), _s1 = new T.Vector3(1, 1, 1), _c = new T.Color();
+  const _e = new T.Euler(), _q = new T.Quaternion(), _m = new T.Matrix4(), _mt = new T.Matrix4(), _p = new T.Vector3(), _s = new T.Vector3(), _s1 = new T.Vector3(1, 1, 1), _c = new T.Color();
   G.PAINTS = ['#d3202a', '#e88a12', '#f2c200', '#1f7a43', '#1f4a37', '#0d3f8f', '#2aa0d8', '#5b2a86', '#e9ebec', '#9aa1a8', '#3b4046', '#15181d'];
   G.Car = Car; G.Fleet = Fleet; G.SHAPES = SHAPES; void clamp;
 })(window);

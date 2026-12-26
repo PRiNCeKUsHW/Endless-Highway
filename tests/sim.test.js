@@ -55,6 +55,53 @@ test('traffic flows without crashing into itself', () => {
     assert.strictEqual(bumps, 0, 'overlaps at density ' + dens); assert.ok(lc > 0, 'lane changes happen');
   }
 });
+/* Watches busy traffic from outside, the way a player does: where each car is and which lamp is lit. One entry per lane change. */
+const laneChanges = (dens, sec = 150) => {
+  const out = [], lanes = G.ROAD.lanes;
+  for (const seed of [5, 11]) {
+    const T = new G.Traffic(seed), car = new G.Vehicle(G.CARS[0]), seen = new Map(); car.d = -60; car.alive = false; T.fill(0, dens);
+    for (let i = 0; i < 60 * sec; i++) {
+      car.s += 25 / 60; T.update(1 / 60, car, dens);
+      for (const o of T.list) {
+        if (!o.on) continue;
+        const own = o.d * o.dir, off = lanes.map(l => Math.abs(own - l)), lane = off.indexOf(Math.min(...off));
+        let w = seen.get(o.uid); if (!w) seen.set(o.uid, w = { lane, flashes: 0, last: 0, dark: 0, move: null });
+        if (o.lamp && !w.last) w.flashes++;
+        w.dark = o.lamp ? 0 : w.dark + 1 / 60; if (w.dark > 0.6) w.flashes = 0;
+        w.last = o.lamp;
+        if (!w.move && Math.abs(own - lanes[w.lane]) > 0.35) w.move = { flashes: w.flashes, right: own > lanes[w.lane], sides: new Set(), dark: 0 };
+        if (w.move) {
+          if (o.lamp) w.move.sides.add(o.lamp); w.move.dark = Math.max(w.move.dark, w.dark);
+          if (lane !== w.lane && off[lane] < 0.2) { w.lane = lane; w.move.after = 0; out.push(w.done = w.move); w.move = null; }
+        } else if (w.done) { if (w.dark > 0.6) w.done = null; else if (o.lamp) w.done.after += 1 / 60; }
+      }
+    }
+  }
+  return out;
+};
+for (const dens of [0, 0.5, 1]) {
+  const moves = laneChanges(dens);
+  test(`density ${dens}: every car flashes its indicator three times before it leaves its lane`, t => {
+    t.diagnostic(`${moves.length} lane changes in 5 minutes`); assert.ok(moves.length > 12, 'only ' + moves.length + ' lane changes');
+    const least = Math.min(...moves.map(m => m.flashes)); assert.ok(least >= 3, `one left its lane after ${least} flashes`);
+  });
+  test(`density ${dens}: the lamp is on the side the car goes to, and flashes until it is there`, () => {
+    for (const m of moves) { assert.deepStrictEqual([...m.sides], [m.right ? 1 : -1]); assert.ok(m.dark < 0.5, 'dark for ' + m.dark.toFixed(2) + ' s while moving over'); assert.ok(m.after < 0.6, 'still flashing ' + m.after.toFixed(2) + ' s later'); }
+  });
+}
+test('a car that signals and then sees you in its way stays in its lane and goes dark', () => {
+  const T = new G.Traffic(3), car = new G.Vehicle(G.CARS[0]), lanes = G.ROAD.lanes; T.balance = () => { }; car.s = 0; car.d = -60; car.vx = 25;
+  const slow = T.spawn(1, 60, 1, 'truck'), o = T.spawn(1, 25, 1, 'sedan'); slow.v = slow.v0 = 15; o.v = o.v0 = 25; let lit = 0;
+  for (let i = 0; i < 600 && !lit; i++) { car.s += 20 / 60; T.update(1 / 60, car, 0); lit = o.lamp; }
+  assert.ok(lit, 'wants to overtake the truck'); const to = lanes[lit > 0 ? 0 : 2];
+  for (let i = 0; i < 240; i++) { car.s = o.s - 5; car.d = to; car.vx = o.v; T.update(1 / 60, car, 0); assert.ok(Math.abs(o.d - lanes[1]) < 0.3, 'moved into the player'); }
+  assert.strictEqual(o.lamp, 0);
+});
+test('a wrecked car flashes both sides', () => {
+  const T = new G.Traffic(2), car = new G.Vehicle(G.CARS[0]), o = T.spawn(1, 40, 1, 'sedan'), seen = new Set(); T.balance = () => { }; T.knock(o);
+  for (let i = 0; i < 120; i++) { T.update(1 / 60, car, 0); seen.add(o.lamp); }
+  assert.deepStrictEqual([...seen].sort(), [0, 2]);
+});
 test('hitting a car slows you, moves it, and conserves momentum', () => {
   const T = new G.Traffic(2), car = new G.Vehicle(G.CARS[0]); car.vx = 50; car.d = -8; car.s = 0;
   const o = T.spawn(1, 6, 1, 'sedan'); o.v = 20; o.d = -7.4; let blows = 0, top = 0; const p0 = car.t.mass * 50 + o.m * 20;
