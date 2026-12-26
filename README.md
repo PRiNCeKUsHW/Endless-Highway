@@ -32,7 +32,7 @@ Then open <http://localhost:8000>.
 3. Choose the branch **main** and the folder **/ (root)**, then press **Save**.
 4. Wait a minute or two and reload that page. GitHub shows the address of your game there.
 
-For this repository the address is <https://princekushw.github.io/Endless-Race/>.
+For this repository the address is <https://princekushw.github.io/Endless-Highway/>.
 
 Good to know:
 
