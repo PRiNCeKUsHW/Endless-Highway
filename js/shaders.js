@@ -10,7 +10,7 @@
     uFog: f(6e-4), uFar: f(2700), uFogH: f(420), uNight: f(0), uWet: f(0), uRain: f(0), uOrg: v3(0, 0, 0), uFlash: f(0),
     uCloud: f(.45), uCloudLit: v3(1, 1, 1), uCloudDark: v3(.4, .45, .5), uStars: f(0), uMoonDir: v3(-.3, .5, -.6), uWind: f(0),
     uLamp: f(0), uPrev: f(null), uPrevView: f(new T.Matrix4()), uPrevProj: f(new T.Matrix4()), uSSR: f(0),
-    tNoise: f(null), tAsphalt: f(null), tRock: f(null), tGrass: f(null), uCarPos: v3(0, 0, 0), uBeam: v3(0, 0, 0)
+    tNoise: f(null), tAsphalt: f(null), tRock: f(null), tGrass: f(null), uCarPos: v3(0, 0, 0), uBeam: v3(0, 0, 0), uSunMap: f(null)
   };
 
   const ATMO = /* glsl */`
@@ -53,6 +53,19 @@
     #endif
     #ifdef SELF
       gl_FragColor.a = 0.;   // marks the player's car, so motion blur can leave it sharp
+    #endif`;
+  // Sun shadows read the depth buffer itself. The graphics card compares and blends four texels per lookup, so four lookups are enough for a soft edge.
+  C.shadowmap_pars_fragment = /* glsl */`
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      uniform sampler2D directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ]; varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];
+      struct DirectionalLightShadow { float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize; };
+      uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ]; uniform highp sampler2DShadow uSunMap;
+      float getShadow(sampler2D map, vec2 size, float k, float bias, float radius, vec4 at) {
+        vec2 e = abs(at.xy - .5); float m = max(e.x, e.y); if (m > .5 || at.z + bias > 1.) return 1.;
+        vec2 a = vec2(.95, .38) * radius / size, b = vec2(-a.y, a.x); vec3 p = vec3(at.xy, at.z + bias);
+        float s = texture(uSunMap, p + vec3(a, 0.)) + texture(uSunMap, p - vec3(a, 0.)) + texture(uSunMap, p + vec3(b, 0.)) + texture(uSunMap, p - vec3(b, 0.));
+        return mix(1., s * .25, k * smoothstep(.5, .45, m));
+      }
     #endif`;
   // Hooks so a surface can dim the sun or sky light (tunnels, mountain shade) and add lamp light
   C.lights_fragment_begin = C.lights_fragment_begin

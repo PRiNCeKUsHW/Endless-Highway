@@ -4,6 +4,15 @@ An endless 3D highway racer that runs in the browser. Weave through traffic, ear
 
 It is plain HTML, CSS and JavaScript with Three.js. There is no build step, no server and no account. Every file the game needs is in this repository, so it works offline too.
 
+![Kestrel RS on a forest highway below snowy mountains](assets/screens/day.jpg)
+
+| | |
+| --- | --- |
+| ![A waterfall beside the road](assets/screens/waterfall.jpg) | ![A town at night in the rain](assets/screens/night-rain.jpg) |
+| ![A cable bridge in heavy rain](assets/screens/bridge-storm.jpg) | ![Driving into the sunset](assets/screens/sunset.jpg) |
+
+These pictures were taken on the Ultra level.
+
 ## Play it
 
 **On your computer:** download this repository (green **Code** button, then **Download ZIP**), unzip it and double-click `index.html`.
@@ -43,9 +52,10 @@ Good to know:
 | Handbrake, to slide | Shift | B | |
 | Change camera | C | Y | Camera button |
 | Pause | Esc | Start | Pause button |
+| Full screen | F11, or the button beside the camera button | | Button beside the camera button |
 | Sound on or off | M | | Settings |
 
-The game pauses by itself when you switch tabs.
+The game pauses by itself when you switch tabs. On a phone you can slide your thumb from one button to the next without lifting it, and Nitro also keeps the car accelerating. If a phone does not show the full screen button (iPhones do not allow it), use **Share**, then **Add to Home Screen**, and start the game from there.
 
 ## How it works
 
@@ -71,13 +81,17 @@ Traffic keeps left, as in India. Cars, vans, buses, trucks and motorcycles keep 
 
 Each car has five upgrades with five levels: engine, tyres, brakes, nitro and body.
 
+![The garage](assets/screens/garage.jpg)
+
 ## If it runs slowly
 
-The game picks a graphics level for your device and then adjusts the resolution to keep the frame rate up. You can choose a level yourself in **Settings**: Low, Medium, High or Ultra.
+The game picks a graphics level for your device and aims for 60 frames per second. When the computer cannot keep up, it lowers the resolution first and then switches off the most expensive effects. Both come back when there is power to spare. You can also choose a level yourself in **Settings**: Low, Medium, High or Ultra.
+
+A laptop on battery is much slower than one that is plugged in, so connect the charger.
 
 Many laptops have two graphics chips, and Windows often gives the browser the weaker one. To change that, open Windows **Settings**, **System**, **Display**, **Graphics**, add your browser, set it to **High performance** and restart the browser.
 
-The game needs WebGL 2, which every current version of Chrome, Edge, Firefox and Safari has.
+The game needs WebGL 2, which every current version of Chrome, Edge, Firefox and Safari has. So far it has been tested in Edge on Windows, including at phone sizes with simulated touch. It has not been tried on Firefox, Safari or a real phone yet.
 
 ## Files
 
@@ -100,7 +114,8 @@ js/ui.js              menus, garage and HUD logic
 assets/lib/           Three.js
 assets/fonts/         Overpass
 assets/music.js       the two music loops
-tests/                checks for physics, road and traffic
+assets/screens/       the pictures on this page
+tests/                checks for physics, road, traffic and automatic quality
 tools/                the music composer, only needed to change the music
 ```
 

@@ -85,7 +85,8 @@
         gWet = uWet * (1. - vRa.x) * (.72 + .28 * n1.r); gPud = smoothstep(.66 - .30 * uWet, .80 - .26 * uWet, n2.g * .55 + n1.r * .45 + trk * .07) * gWet; col *= mix(1., .46, gWet);
         diffuseColor.rgb = col; gTun = vRa.x; gSun = 1. - gTun; gEnv = 1. - .94 * gTun;
         float ls = mod(s + 5., 10.) - 5.; gIrr += LAMP * gTun * (2.1 + 1.1 * exp(-ls * ls * .09)) * (.7 + .5 * exp(-pow((ad - 9.) / 6., 2.)));
-        float q = mod(s, 40.) - 20., w = pow(ad - 4.6, 2.); gIrr += LAMP * vRa.y * uLamp * 9. * (pow(1. + (q * q + w) / 84., -2.) + pow(1. + (pow(40. - abs(q), 2.) + w) / 84., -2.));
+        float q = mod(s, 40.) - 20., w = pow(ad - 4.6, 2.); gIrr += LAMP * vRa.y * uLamp * 6.6 * (pow(1. + (q * q + w) / 84., -2.) + pow(1. + (pow(40. - abs(q), 2.) + w) / 84., -2.));
+        gIrr += vec3(.50, .60, .80) * .75 * uNight * (1. - gTun);   // what is left of the light on a black night, so the lanes can still be read
         // The player's dipped beams: two lobes, a soft near edge and a long fade
         if (uBeam.y > .01) { vec2 bp = worldPos().xz - uCarPos.xz, bd = vec2(uBeam.x, uBeam.z); float bf = dot(bp, bd), br = dot(bp, vec2(-bd.y, bd.x)), bw = 1.5 + max(bf, 0.) * .15; vec2 bl = (vec2(br - .75 - bf * .012, br + .75 + bf * .03)) / bw; gIrr += vec3(1., .94, .82) * uBeam.y * smoothstep(1.6, 10., bf) * exp(-max(bf - 8., 0.) / 34.) * (exp(-bl.x * bl.x) + exp(-bl.y * bl.y)); }`,
       fRough: 'roughnessFactor = mix(mix(.70 + gAs.a * .25, .5, gLine), .30, gWet); roughnessFactor = mix(roughnessFactor, .045, gPud);',
@@ -110,7 +111,7 @@
         float wood = vT.w * smoothstep(.25, .5, n3.r * .6 + n2.g * .4 + .12); vec3 forest = mix(vec3(.020, .038, .014), vec3(.045, .062, .022), n2.b) * (.6 + g2.b * .7); grass = mix(grass, forest, wood * .85);
         vec3 rock = mix(vec3(.115, .105, .096), vec3(.31, .29, .265), rb.b * .7 + n2.g * .3) * (.42 + ra.b * .95); rock = mix(rock, rock * vec3(1.14, .98, .80), n1.r * .7);
         gRock = smoothstep(.20, .36, slope + (n2.r - .5) * .16 + smoothstep(170., 420., hr) * .16 + (ra.a - .5) * .08); vec3 col = mix(grass, rock, gRock);
-        col = mix(col, mix(vec3(.17, .14, .10), vec3(.24, .21, .16), g1.b), smoothstep(-6.5, -9., hr) * (1. - gRock) * .85);
+        vec3 mud = mix(vec3(.085, .072, .052), vec3(.27, .235, .18), g2.b * .5 + n2.g * .5) * (.40 + ra.b * .75 + g1.b * .35) * mix(.55, 1., smoothstep(-10.5, -8., hr)); col = mix(col, mud, smoothstep(-6., -8.5, hr + (n2.r - .5) * 3.) * (1. - gRock) * .92);   // river banks
         float snow = smoothstep(290., 420., hr + (n2.r - .5) * 190. + (n1.g - .5) * 110.) * smoothstep(.62, .34, slope); col = mix(col, vec3(.80, .84, .90), snow);
         col *= mix(1., .62, uWet * (1. - snow)); diffuseColor.rgb = col;
         float hz = uSunDir.x > 0. ? vT.x : vT.y, sl = uSunDir.y / max(abs(uSunDir.x), .12); gSun = smoothstep(hz - .05, hz + .07, sl);
@@ -137,18 +138,26 @@
     M.sign = G.mat(S({ map: G.tex.signs, roughness: .55, side: T.DoubleSide }), { key: 'sign', fEmit: 'totalEmissiveRadiance += diffuseColor.rgb * max(uNight, .0) * .55 * smoothstep(260., 40., length(vFogView));' });
     const WAVES = /* glsl */`vec2 waves(vec2 p, float t) { float e = .012; vec2 a = p + vec2(t * .021, t * .013), b = p * 2.3 + vec2(-t * .017, t * .031); float h = texture2D(tNoise, a).r + .5 * texture2D(tNoise, b).g; return vec2(texture2D(tNoise, a + vec2(e, 0.)).r + .5 * texture2D(tNoise, b + vec2(e, 0.)).g - h, texture2D(tNoise, a + vec2(0., e)).r + .5 * texture2D(tNoise, b + vec2(0., e)).g - h) / e; }`;
     M.water = G.mat(S({ roughness: .06, color: 0x0a2a2c }), {
-      key: 'water' + (Q.ssr ? 1 + fine : 0), fPars: COMMON + WAVES + (Q.ssr ? SSR : ''), fColor: 'vec2 g = worldPos().xz + uOrg.xz; vec2 wv = waves(g / 64., uTime); diffuseColor.rgb = mix(vec3(.010, .045, .050), vec3(.03, .09, .08), texture2D(tNoise, g / 256.).r); diffuseColor.rgb += vec3(.22) * smoothstep(.70, .86, texture2D(tNoise, g / 32. + uTime * .012).b) * .30;',
-      fNormal: '{ vec3 wn = normalize(vec3(-wv.x * .055, 1., -wv.y * .055)); normal = normalize((viewMatrix * vec4(wn, 0.)).xyz); }',
-      fMaps: Q.ssr ? 'if (uSSR > .5) { vec3 w0 = worldPos(); vec4 hit = mirror(w0, reflect(normalize(w0 - cameraPosition), normalize(toWorld(normal))), .1); radiance = mix(radiance, hit.rgb, hit.a); }' : ''
+      key: 'water' + (Q.ssr ? 1 + fine : 0), fPars: COMMON + WAVES + (Q.ssr ? SSR : ''), fColor: 'vec2 g = worldPos().xz + uOrg.xz; vec2 wv = waves(g / 64., uTime); float far = length(vFogView); diffuseColor.rgb = mix(vec3(.010, .045, .050), vec3(.03, .09, .08), texture2D(tNoise, g / 256.).r); diffuseColor.rgb += vec3(.20) * smoothstep(.72, .90, texture2D(tNoise, g / 32. + uTime * .012).b) * .22 * smoothstep(160., 40., far);',
+      fRough: 'roughnessFactor = .06 + min(far * .0006, .18);', fNormal: '{ float k = .055 / (1. + far * .004); normal = normalize((viewMatrix * vec4(normalize(vec3(-wv.x * k, 1., -wv.y * k)), 0.)).xyz); }',
+      // Low reflections meet the far bank and its hills rather than open sky
+      fMaps: '{ vec3 w0 = worldPos(), rd = reflect(normalize(w0 - cameraPosition), normalize(toWorld(normal))); radiance = mix(radiance, uHor * vec3(.17, .22, .19), (1. - smoothstep(.02, .28, rd.y)) * .88);' + (Q.ssr ? ' if (uSSR > .5) { vec4 hit = mirror(w0, rd, .1); radiance = mix(radiance, hit.rgb, hit.a); }' : '') + ' }'
     });
-    M.fall = G.mat(S({ roughness: .5, transparent: true, depthWrite: false, side: T.DoubleSide }), {
-      key: 'fall', vPars: 'varying vec2 vF;', vPos: 'vF = uv;', fPars: 'varying vec2 vF;',
-      fColor: 'float t = uTime * 1.1; float a = texture2D(tNoise, vec2(vF.x * .9, vF.y * .22 + t * .16)).b, b = texture2D(tNoise, vec2(vF.x * 2.6, vF.y * .55 + t * .34)).g; float e = smoothstep(0., .16, vF.x + (b - .5) * .12) * smoothstep(1., .84, vF.x + (a - .5) * .12); diffuseColor = vec4(mix(vec3(.55, .70, .76), vec3(.97), smoothstep(.3, .75, a * .5 + b * .6)), e * smoothstep(.12, .62, a * .55 + b * .6 + .14));'
+    M.fall = G.mat(S({ roughness: .6, transparent: true, depthWrite: false, side: T.DoubleSide }), {
+      key: 'fall', vPars: 'varying vec2 vF;', vPos: 'vF = uv;', fPars: 'varying vec2 vF;', fNormal: 'normal = normalize(mat3(viewMatrix) * vec3(0., .8, 0.) + vec3(0., 0., .6));',
+      fColor: `float L = floor(vF.x * .5), x = vF.x - L * 2., y = vF.y, t = uTime * (.40 + L * .07);   // y is time in the air, so the streaks stretch as the water speeds up
+        float a = texture2D(tNoise, vec2(x * .7 + L * .31, y * .50 - t)).b, b = texture2D(tNoise, vec2(x * 2.4 + L * .17, y * .95 - t * 1.3)).g, c = texture2D(tNoise, vec2(x * 6.5 + L * .4, y * 1.7 - t * 1.7)).r;
+        float edge = smoothstep(0., .22, x + (b - .5) * .36) * smoothstep(1., .78, x + (a - .5) * .36), body = smoothstep(.38, .66, a * .45 + b * .35 + c * .30 + .08 * y);
+        diffuseColor = vec4(mix(vec3(.24, .38, .45), vec3(.72, .78, .82), body), edge * mix(.22, .92, body) * (1. - L * .20) * smoothstep(1.01, .92, y) * smoothstep(-.01, .07, y + (b - .55) * .16));`
     });
-    M.leaf = G.mat(S({ map: G.tex.leaf, alphaTest: .42, side: T.DoubleSide, roughness: .85, vertexColors: true }), {
-      key: 'leaf', vPos: '#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sw = pow(max(position.y, 0.) * .07, 1.5); transformed.xz += (sin(uTime * 1.3 + ip.x * .1 + ip.z * .13) * .5 + sin(uTime * 3.1 + position.x * 2. + ip.x) * .12) * sw * .22 * vec2(1., .6);\n#endif',
+    const SWAY = '#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz; float sw = pow(max(position.y, 0.) * .07, 1.5); transformed.xz += (sin(uTime * 1.3 + ip.x * .1 + ip.z * .13) * .5 + sin(uTime * 3.1 + position.x * 2. + ip.x) * .12) * sw * .22 * vec2(1., .6);\n#endif';
+    // Near trees are drawn twice: first only their depth, then colour. Leaves hidden behind leaves are never shaded.
+    M.leafPre = G.mat(new T.MeshBasicMaterial({ map: G.tex.leaf, alphaTest: .42, side: T.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: .5, polygonOffsetUnits: 4 }), { key: 'leafpre', vPos: SWAY, defines: { NO_HAZE: 1 } });
+    const leaf = () => G.mat(S({ map: G.tex.leaf, alphaTest: .42, side: T.DoubleSide, roughness: .85, vertexColors: true }), {
+      key: 'leaf', vPos: SWAY,
       fNormal: 'normal = normalize(vNormal);', fMaps: 'irradiance += directionalLights[0].color * gSun * pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 3.) * .30;', fRough: 'gEnv = .8;'
     });
+    M.leaf = leaf(); M.leafNear = leaf(); M.leafNear.depthWrite = false;
     M.leafDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: G.tex.leaf, alphaTest: .42 });
     M.far = G.mat(S({ roughness: 1, side: T.DoubleSide, alphaTest: .5 }), {
       key: 'far', uniforms: { tImp: { value: G.tex.impostor } }, vPars: 'attribute vec3 aTree; varying vec3 vTr; varying float vShade; uniform vec3 uCarPos; attribute vec2 aHz; uniform vec3 uSunDir;',
@@ -159,7 +168,7 @@
     });
     M.far.alphaToCoverage = Q.msaa > 0; M.leaf.alphaToCoverage = false;
     M.rock = G.mat(S({ roughness: .95 }), { key: 'rock', vPars: 'varying vec3 vO;', vPos: 'vO = position;', fPars: 'varying vec3 vO; uniform sampler2D tRock; vec4 rk;' + COMMON, fColor: 'rk = texture2D(tRock, vO.xy * .5 + vO.z * .3); diffuseColor.rgb *= vec3(.30, .275, .25) * (.4 + rk.b) * mix(1., .6, uWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06, .09, .03), smoothstep(.35, .8, vO.y + rk.a * .3) * .6);', fNormal: 'normal = bend(normal, vO.xy, rk.rg * 2. - 1., .8);' });
-    M.mist = G.mat(new T.SpriteMaterial({ map: G.tex.puff, transparent: true, depthWrite: false, opacity: .34, color: 0xdfe8ee }), { key: 'mist', defines: { HAZE_FADE: 1 }, fColor: 'diffuseColor.rgb *= mix(vec3(1.), vec3(.07, .08, .11), uNight);' });
+    M.mist = G.mat(new T.SpriteMaterial({ map: G.tex.puff, transparent: true, depthWrite: false, opacity: .17 }), { key: 'mist', defines: { HAZE_FADE: 1 }, fColor: 'diffuseColor.rgb = uHor * .80 + uLight * .10;' });
     M.back = G.mat(S({ roughness: 1 }), {
       key: 'back', defines: { NO_FAR: 1 }, vPars: 'varying vec3 vP, vNw;', vPos: 'vP = position; vNw = normal;', fPars: 'varying vec3 vP, vNw; uniform sampler2D tRock;',
       fColor: 'vec3 N = normalize(vNw); vec4 r1 = texture2D(tRock, vec2(vP.x + vP.z, vP.y * 1.3) / 1500.), n = texture2D(tNoise, vP.xz / 3000.); float sn = smoothstep(420., 700., vP.y + (n.r - .5) * 500.) * smoothstep(.75, .35, 1. - N.y + (r1.b - .5) * .7); diffuseColor.rgb = mix(mix(vec3(.035, .055, .025), vec3(.17, .155, .14) * (.5 + r1.b), smoothstep(150., 480., vP.y + (n.g - .5) * 300.)), vec3(.80, .84, .90), sn); gFogMul = .93;'
@@ -206,7 +215,7 @@
   }
 
   /* ---------- one chunk ---------- */
-  const ND = [17.5, 20, 24, 29, 35, 43, 53, 65, 78, 92, 108, 128, 152, 180, 212], RS = 8, FS = 20, FD = []; for (let d = 196; d < 2050; d += d < 900 ? 22 : 40) FD.push(d);
+  const ND = [17.5, 20, 24, 29, 35, 43, 53, 65, 78, 92, 108, 128, 152, 180, 212], RS = 8, FS = 20, FD = []; for (let d = 174; d < 2050; d += d < 900 ? 22 : 40) FD.push(d);
   const NCOL = [...ND.map(d => -d).reverse(), -17.2, -9, 0, 9, 17.2, ...ND];
   const W_ = {};
   class Chunk {
@@ -228,14 +237,14 @@
     }
     /* Steepest skyline angle toward +x and -x: tells the shader when a mountain hides the sun */
     skyline(H, cols) { const n = cols.length, a = new Float32Array(n), b = new Float32Array(n); for (let j = 0; j < n; j++) { let m = -1; for (let k = j + 1; k < n; k++) m = Math.max(m, (H[k] - H[j] - 4) / (cols[k] - cols[j])); a[j] = m; m = -1; for (let k = 0; k < j; k++) m = Math.max(m, (H[k] - H[j] - 4) / (cols[j] - cols[k])); b[j] = m; } return [a, b]; }
-    landMesh(g, skip, sinkEdge) {
+    landMesh(g, skip, sunk) {   // sunk: the columns where one mesh dives under the other, so no gap can open between them
       const nr = g.R.length, nc = g.cols.length, rows = nr - 2, pos = new Float32Array(rows * nc * 3), nor = new Float32Array(rows * nc * 3), at = new Float32Array(rows * nc * 4), idx = [];
       const Y = (i, j) => g.R[i].y + g.H[i][j];
       for (let i = 1; i < nr - 1; i++) { const R = g.R[i], f = this.nearFar(i, g); for (let j = 0; j < nc; j++) {
         const q = ((i - 1) * nc + j), a = Math.max(0, j - 1), b = Math.min(nc - 1, j + 1);
         const tx = R.x[b] - R.x[a], ty = Y(i, b) - Y(i, a), tz = R.z[b] - R.z[a], ux = g.R[i + 1].x[j] - g.R[i - 1].x[j], uy = Y(i + 1, j) - Y(i - 1, j), uz = g.R[i + 1].z[j] - g.R[i - 1].z[j];
         let x = ty * uz - tz * uy, y = tz * ux - tx * uz, z = tx * uy - ty * ux; const l = Math.hypot(x, y, z) || 1;
-        pos[q * 3] = R.x[j]; pos[q * 3 + 1] = Y(i, j) - (sinkEdge && (j === 0 || j === nc - 1) ? 7 : 0); pos[q * 3 + 2] = R.z[j]; nor[q * 3] = x / l; nor[q * 3 + 1] = y / l; nor[q * 3 + 2] = z / l;
+        pos[q * 3] = R.x[j]; pos[q * 3 + 1] = Y(i, j) - (j === sunk || j === nc - 1 - sunk ? 8 : 0); pos[q * 3 + 2] = R.z[j]; nor[q * 3] = x / l; nor[q * 3 + 1] = y / l; nor[q * 3 + 2] = z / l;
         at[q * 4] = f[0][j]; at[q * 4 + 1] = f[1][j]; at[q * 4 + 2] = g.H[i][j] / 100; at[q * 4 + 3] = R.e.trees * smooth(26, 90, Math.abs(g.cols[j])) * (1 - R.e.town * smooth(220, 90, Math.abs(g.cols[j]))); } }
       for (let i = 0; i < rows - 1; i++) for (let j = 0; j < nc - 1; j++) { if (skip && skip(i + 1, j)) continue; const a = i * nc + j; idx.push(a, a + 1, a + nc + 1, a, a + nc + 1, a + nc); }
       const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(pos, 3)); b.setAttribute('normal', new T.BufferAttribute(nor, 3)); b.setAttribute('aT', new T.BufferAttribute(at, 4)); b.setIndex(idx); return b;
@@ -249,9 +258,9 @@
     *build() {
       const cols = [...FD.map(d => -d).reverse(), ...FD], half = FD.length;
       this.fg = this.grid(cols, -1, CH / FS + 1, FS, G.Q.detail); yield;
-      this.sky = this.fg.H.map(H => this.skyline(H, cols)); this.add(this.landMesh(this.fg, (i, j) => j === half - 1), G.M.land, false, false); yield;
+      this.sky = this.fg.H.map(H => this.skyline(H, cols)); this.add(this.landMesh(this.fg, (i, j) => j === half - 1, half - 1), G.M.land, false, false); yield;
       this.ng = this.grid(NCOL, -1, CH / RS + 1, RS, G.Q.detail);
-      this.add(this.landMesh(this.ng, (i, j) => { const c = Math.min(Math.abs(NCOL[j]), Math.abs(NCOL[j + 1])); return c < 17.4 && this.ng.R[i].inT !== this.ng.R[i + 1].inT; }, true), G.M.land, G.Q.name === 'high' || G.Q.name === 'ultra'); yield;
+      this.add(this.landMesh(this.ng, (i, j) => { const c = Math.min(Math.abs(NCOL[j]), Math.abs(NCOL[j + 1])); return c < 17.4 && this.ng.R[i].inT !== this.ng.R[i + 1].inT; }, 0), G.M.land, G.Q.name === 'high' || G.Q.name === 'ultra'); yield;
       this.road(); yield;
       const g = this.g = new Geo(), sg = this.sg = { p: [], n: [], u: [], i: [] }, bg = this.bg = new Geo();
       this.rails(g); yield; this.furniture(g, sg); this.features(g); yield; this.water(); this.town(bg, g); yield;
@@ -352,12 +361,16 @@
       for (const f of P.feats) if (f.kind === 'bridge') { const c = (f.a + f.b) / 2; if (c < a || c >= b) continue; const W = (f.b - f.a) / 2 * .72, y0 = L(c, 0, -f.depth + 5)[1], rows = [], o = P.point(c, 0, 0, {}); for (let k = -1; k <= 1; k += .25) rows.push([-2000, -900, -300, 0, 300, 900, 2000].map(x => { const cc = 45 * Math.sin(x * .0045 + f.ph) * smooth(10, 160, Math.abs(x)); return [o.x + x - this.org.x, y0, o.z - k * W - cc - this.org.z]; })); this.strip(rows, G.M.water); }
       for (const w of P.zones) if (w.fall && w.fall >= a && w.fall < b) this.falls(w, L);
     }
-    falls(w, L) {
-      const sd = w.side, rows = [], s = w.fall, half = 5.5, N = 26, top = 104, bot = 62; let len = 0, last = null;
-      for (let i = 0; i <= N; i++) { const d = lerp(top, bot, i / N), r = []; for (const x of [-1, -.5, 0, .5, 1]) { const h = this.hAt(clamp(s + x * half, this.s0, this.s0 + CH), sd * d); const p = L(s + x * half * (1 + i / N * .3), sd * d, 0); r.push([p[0], h.y + .35 + .5 * (1 - x * x), p[2], (x + 1) / 2, 0]); } if (last) len += Math.hypot(r[2][0] - last[2][0], r[2][1] - last[2][1], r[2][2] - last[2][2]); r.forEach(v => v[4] = -len / 14); rows.push(sd > 0 ? r : r.reverse()); last = sd > 0 ? r : r; }
-      this.strip(rows, G.M.fall, true); const b = this.hAt(s, sd * 66);
-      for (let i = 0; i < 9; i++) { const m = new T.Sprite(G.M.mist); m.position.set(b.x + (this.r() - .5) * 20, b.y + 2 + this.r() * 9, b.z + (this.r() - .5) * 20); m.scale.setScalar(14 + this.r() * 16); this.group.add(m); }
-      const y = b.y - this.hAt(s, sd * 66).h, pool = []; for (let k = -1; k <= 1; k += .5) pool.push([46, 58, 70].map(d => { const p = L(s + k * 16, sd * d, 0), h = this.hAt(clamp(s + k * 16, this.s0, this.s0 + CH), sd * 58).h; return [p[0], b.y - .2, p[2]]; })); void y;
+    falls(w, L) {   // a curtain of water thrown clear of the cliff, with spray, a pool and boulders at its foot
+      const sd = w.side, s = w.fall, r = this.r, H = (x, d) => this.hAt(clamp(s + x, this.s0, this.s0 + CH), sd * d), pc = w.pool, N = 22;
+      let lip = 0; for (let d = pc + 34; d > pc + 8; d--) if (H(0, d).h - H(0, d - 3).h > 4) { lip = d; break; } if (!lip) return;
+      let level = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, h = H(Math.cos(a) * 17, pc + Math.sin(a) * (Math.sin(a) > 0 ? 8 : 17)); level = Math.min(level, h.y); } level -= .55;
+      const y0 = H(0, lip).y + .5, run = lip - pc - 1;
+      for (let k = 0; k < 3; k++) { const rows = []; for (let i = 0; i <= N; i++) { const u = i / N, row = []; for (let q = -3; q <= 3; q++) { const x = q / 3, wd = (7.6 - k * .7) * (1 + .35 * u) * x, d = lip - k * .8 * Math.min(1, u * 4) - run * u - (1 - x * x) * 1.3 * Math.min(1, u * 3), p = L(s + wd, sd * d, 0); row.push([p[0], Math.max(lerp(y0, level - .3, u * u), Math.min(H(wd, d).y + .25, y0)), p[2], (x + 1) / 2 + k * 2, u]); } rows.push(sd > 0 ? row : row.reverse()); } this.strip(rows, G.M.fall, true); }
+      const rows = []; for (let i = 0; i <= 4; i++) { const row = []; for (let q = 0; q <= 26; q++) { const a = q / 26 * 6.283, R = i / 4 * 15.5 * (1 + .14 * Math.sin(a * 2 + 1) + .08 * Math.sin(a * 5)), p = L(s + Math.cos(a) * R, sd * (pc + Math.sin(a) * R), 0); row.push([p[0], level, p[2]]); } rows.push(sd > 0 ? row.reverse() : row); } this.strip(rows, G.M.water);
+      const c = L(s, sd * (pc + 1), 0); for (let i = 0; i < 9; i++) { const m = new T.Sprite(G.M.mist); m.position.set(c[0] + (r() - .5) * 17, level + 1 + r() * r() * 11, c[2] + (r() - .5) * 17); m.scale.setScalar(8 + r() * 11); this.group.add(m); }
+      const M4 = new T.Matrix4(), col = new T.Color(), m = new T.InstancedMesh(G.rockGeo, G.M.rock, 18); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r() * .3, R = 13.5 + r() * 5, h = H(Math.cos(a) * R, pc + Math.sin(a) * R * .9), z = .7 + r() * r() * 2.6, v = .55 + r() * .3; M4.makeRotationY(r() * 6.28).scale(_v.set(z, z * .8, z)); M4.setPosition(h.x, Math.min(h.y, level + 1.4), h.z); m.setMatrixAt(i, M4); m.setColorAt(i, col.setRGB(v, v, v)); }
+      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); (this.inst = this.inst || []).push(m);
     }
     town(bg, g) {
       const a = this.s0, P = this.w.path, r = this.r, e = {}; const COL = [[.62, .55, .44], [.70, .67, .60], [.50, .26, .18], [.36, .40, .44], [.66, .46, .30], [.44, .52, .48], [.74, .71, .66], [.30, .31, .33]];
@@ -384,7 +397,7 @@
         if (e2.town > .3 && ad < 130 && r() < .88) continue; if (e2.river > .1 && sd === e2.side && ad > 40 && ad < 142) continue; if (r() > .25 + e2.trees) continue;
         if (G.noise((P.at(s, W_).x + d) * .012, W_.z * .012) < -.18 && r() < .8) continue;
         const h = this.hAt(s, d); if (h.sl > .95 || h.h > 330 + r() * 60 || h.h < -7 || (e2.feat && e2.feat.kind === 'bridge' && ad < 40 && h.h > -14) || (e2.feat && e2.feat.kind === 'tunnel' && ad < 27)) continue;
-        if (e2.zone.fall && sd === e2.zone.side && Math.abs(s - e2.zone.fall) < 16 && ad < 125) continue;
+        if (e2.zone.fall && sd === e2.zone.side) { const q = s - e2.zone.fall; if ((Math.abs(q) < 17 && ad < 135) || (q > -115 && q < 40 && ad < 72 && r() < .93)) continue; }   // keep the view of the falls open
         const hi = h.h > 110 || e2.zone.kind === 'alpine', k = r() < (hi ? .96 : .58 + mix * .34) ? (r() < .6 ? 0 : 1) : (r() < .72 ? 2 : 3), sc = (.72 + r() * .62) * (ad > 200 ? 1.25 : 1), ry = r() * 6.28;
         const near = ad < 72; if (near) this.trees.push({ k, x: h.x, y: h.y - .15, z: h.z, s: sc, ry, t: r() });
         M4.makeRotationY(ry).scale(_v.set(G.treeW[k] * sc, G.treeH[k] * 1.03 * sc, G.treeW[k] * sc)); M4.setPosition(h.x, h.y - .3, h.z); mats.push(...M4.elements); at.push(k, k > 1 ? r() * .8 : r() * .25, near ? 1 : 0);
@@ -410,7 +423,7 @@
     start(seed, s) {
       for (const c of this.chunks.values()) c.dispose(); this.chunks.clear(); this.job = null; this.seed = seed; G.seedNoise(seed); this.path = new G.Path(seed); this.org.set(0, 0, 0); U.uOrg.value.set(0, 0, 0); this.treeS = -1e9; this.s = s || 0;
     }
-    dispose() { for (const c of this.chunks.values()) c.dispose(); this.chunks.clear(); this.job = null; for (const m of this.tm) { m.removeFromParent(); m.dispose(); } this.back.removeFromParent(); this.back.geometry.dispose(); this.group.removeFromParent(); for (const k in G.M) G.M[k].dispose(); }
+    dispose() { for (const c of this.chunks.values()) c.dispose(); this.chunks.clear(); this.job = null; for (const m of this.tm) { const p = m.userData.pre; p.removeFromParent(); p.dispose(); m.removeFromParent(); m.dispose(); } this.back.removeFromParent(); this.back.geometry.dispose(); this.group.removeFromParent(); for (const k in G.M) G.M[k].dispose(); }
     want(s) { const i0 = Math.floor((s - 230) / CH), i1 = Math.floor(s / CH) + G.Q.view; return [Math.max(i0, -1), i1]; }
     /* Build what is missing, nearest first, within a time budget in milliseconds */
     update(s, ms) {
@@ -429,12 +442,12 @@
       if (Math.abs(x) < 1100 && Math.abs(z) < 1100) return null; const q = 1024, d = new T.Vector3(Math.round(x / q) * q, 0, Math.round(z / q) * q); if (!d.x && !d.z) return null;
       this.org.add(d); U.uOrg.value.set(this.org.x % 61440, this.org.y, this.org.z % 61440); for (const c of this.chunks.values()) this.place(c); this.treeS = -1e9; return d;
     }
-    nearTrees() { this.tm = G.trees.map((g, i) => { const m = new T.InstancedMesh(g, G.M.leaf, G.Q.near3d); m.customDepthMaterial = G.M.leafDepth; m.castShadow = true; m.receiveShadow = G.Q.name !== 'low'; m.frustumCulled = false; m.count = 0; this.scene.add(m); m.setColorAt(0, new T.Color(1, 1, 1)); return m; }); }
+    nearTrees() { this.tm = G.trees.map((g, i) => { const m = new T.InstancedMesh(g, G.M.leafNear, G.Q.near3d); m.customDepthMaterial = G.M.leafDepth; m.castShadow = true; m.receiveShadow = G.Q.name !== 'low'; m.frustumCulled = false; m.count = 0; m.setColorAt(0, new T.Color(1, 1, 1)); m.renderOrder = 3; const p = m.userData.pre = new T.InstancedMesh(g, G.M.leafPre, 1); p.instanceMatrix = m.instanceMatrix; p.frustumCulled = false; p.renderOrder = -2; this.scene.add(p, m); return m; }); }
     detail(cam, s) {
-      for (const c of this.chunks.values()) { const n = c.s0 < s + 190 && c.s0 + CH > s - 40; if (c.grass) c.grass.visible = n; const f = c.s0 < s + 420; if (c.bush) c.bush.visible = f; if (c.rocks) c.rocks.visible = f; }
+      for (const c of this.chunks.values()) { const n = c.s0 < s + 190 && c.s0 + CH > s - 40; if (c.grass) c.grass.visible = n && !G.Q.lean; const f = c.s0 < s + 420; if (c.bush) { c.bush.visible = f; c.bush.castShadow = !G.Q.lean; } if (c.rocks) c.rocks.visible = f; }
       if (Math.abs(s - this.treeS) < 9) return; this.treeS = s; const R = G.Q.nearTree + 8, n = [0, 0, 0, 0], M4 = _m, col = _c;
       for (const c of this.chunks.values()) { if (!c.ready || c.s0 > s + R || c.s0 + CH < s - R) continue; const g = c.group.position; for (const t of c.trees) { const x = t.x + g.x, z = t.z + g.z, dx = x - cam.x, dz = z - cam.z; if (dx * dx + dz * dz > R * R || n[t.k] >= G.Q.near3d) continue; const m = this.tm[t.k]; M4.makeRotationY(t.ry).scale(_v.set(t.s, t.s, t.s)); M4.setPosition(x, t.y + g.y, z); m.setMatrixAt(n[t.k], M4); col.setRGB(.85 + t.t * .35, .9 + t.t * .2, .8 + t.t * .25); m.setColorAt(n[t.k]++, col); } }
-      this.tm.forEach((m, i) => { m.count = n[i]; m.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+      this.tm.forEach((m, i) => { m.count = m.userData.pre.count = n[i]; m.visible = m.userData.pre.visible = n[i] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
     }
     /* Snow peaks on the horizon. They stay with the camera, so the view never ends in empty sky. */
     backdrop() {

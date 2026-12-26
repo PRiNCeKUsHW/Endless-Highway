@@ -34,7 +34,7 @@
     }
     addZone(kind, len) {
       const z = { kind, a: this.zoneEnd, b: this.zoneEnd + len, p: BIOMES[kind], side: this.r.chance(0.5) ? 1 : -1, ph: this.r() * 9 };
-      if (kind === 'falls') z.fall = z.a + len / 2;
+      if (kind === 'falls') { z.fall = z.a + len / 2; z.pool = 70 + 10 * G.noise(z.fall * 0.03, 3.3); }
       this.zones.push(z); this.zoneEnd = z.b; this.sinceFeat += len;
     }
     planZones() {
@@ -141,6 +141,7 @@
         const w = Math.exp(-Math.pow((s - e.zone.fall) / 120, 2));
         const rim = 74 + 10 * G.noise(s * 0.03, 3.3) + 26 * smooth(8, 60, Math.abs(s - e.zone.fall));
         h += 62 * w * smooth(rim, rim + 20, a) * (1 + 0.16 * G.noise(wx * 0.05, wz * 0.05));
+        h -= 3.4 * (1 - smooth(9, 19, Math.hypot(s - e.zone.fall, a - e.zone.pool)));   // the bowl the falls have cut
       }
       if (e.river > 0 && sd === e.side) {
         const c = 92 + 14 * Math.sin(s * 0.011 + e.zone.ph), w = 1 - smooth(20, 52, Math.abs(a - c));

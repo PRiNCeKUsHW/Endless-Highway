@@ -7,10 +7,12 @@
 
   class UI {
     constructor(on) {
-      this.on = on; this.cache = {}; const click = (id, fn) => $(id).addEventListener('click', () => { on.sound('click'); fn(); });
+      this.on = on; this.cache = {}; const click = (id, fn) => $(id).addEventListener('click', () => { on.sound('click'); if ($(id).classList.contains('icon')) $(id).blur(); fn(); });   // a focused icon would take the space bar away from nitro
       click('m-play', on.play); click('m-garage', () => on.garage()); click('m-set', () => this.settings('menu')); click('g-back', on.menu); click('b-pause', on.pause); click('b-cam', on.camera);
       click('p-go', on.resume); click('p-again', on.play); click('p-set', () => this.settings('pause')); click('p-menu', on.menu); click('o-again', on.play); click('o-garage', () => on.garage()); click('o-menu', on.menu);
-      click('set-done', () => this.closeSettings()); click('set-full', () => this.fullscreen()); $('set-reset').addEventListener('click', () => this.erase()); $('g-buy').addEventListener('click', () => this.buy());
+      click('set-done', () => this.closeSettings()); for (const id of ['set-full', 'b-full', 'm-full']) click(id, () => this.fullscreen()); $('set-reset').addEventListener('click', () => this.erase()); $('g-buy').addEventListener('click', () => this.buy());
+      const d = document, sync = () => { const on = !!(d.fullscreenElement || d.webkitFullscreenElement); d.body.classList.toggle('full-on', on); for (const id of ['b-full', 'm-full']) $(id).setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); $('set-full').textContent = on ? 'Leave full screen' : 'Full screen'; };
+      d.addEventListener('fullscreenchange', sync); d.addEventListener('webkitfullscreenchange', sync); if (!(d.fullscreenEnabled || d.webkitFullscreenEnabled)) d.body.classList.add('no-full');   // iPhones, for one
       this.ticks(); this.showcase = null;
     }
     ticks() { const g = $('g-ticks'), NS = 'http://www.w3.org/2000/svg'; g.textContent = ''; for (let i = 0; i <= 8; i++) { const a = (-216 + i / 8 * 252) * Math.PI / 180, l = document.createElementNS(NS, 'line'), c = Math.cos(a), s = Math.sin(a); for (const [k, v] of [['x1', 110 + c * 102], ['y1', 104 + s * 102], ['x2', 110 + c * (i % 2 ? 106 : 109)], ['y2', 104 + s * (i % 2 ? 106 : 109)]]) l.setAttribute(k, v.toFixed(1)); if (i > 6) l.setAttribute('class', 'red'); g.append(l); } }
@@ -21,8 +23,8 @@
     set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } }
 
     drive(v) {
-      const mi = G.save.settings.units === 'mi', k = mi ? .621371 : 1; this.set('h-score', num(v.score)); this.set('h-dist', (v.dist / 1000 * k).toFixed(2) + (mi ? ' mi' : ' km')); this.set('h-level', 'Stage ' + v.level); this.set('h-coins', num(v.coins)); this.set('h-speed', String(Math.round(v.kmh * k))); this.set('h-unit', mi ? 'mph' : 'km/h'); this.set('h-gear', v.shift ? '–' : String(v.gear + 1));
-      const c = this.cache, r = Math.round(v.rpm * 200) / 2, n = Math.round(v.nitro * 100); if (c.r !== r) { c.r = r; const e = $('g-rpm'); e.style.strokeDasharray = r + ' 200'; const h = r > 88; if (c.hot !== h) { c.hot = h; e.classList.toggle('hot', h); } } if (c.n !== n) { c.n = n; $('g-nos').style.strokeDasharray = n + ' 200'; }
+      const mi = G.save.settings.units === 'mi', k = mi ? .621371 : 1; this.set('h-score', num(v.score)); this.set('h-dist', (v.dist / 1000 * k).toFixed(2) + (mi ? ' mi' : ' km')); this.set('h-level', 'Stage ' + v.level); this.set('h-coins', num(v.coins)); this.set('h-speed', String(Math.round(v.kmh * k))); this.set('h-unit', mi ? 'mph' : 'km/h'); this.set('h-gear', v.shift ? '–' : String(v.gear + 1)); for (const k of ['speed', 'unit', 'gear']) this.set('f-' + k, this.cache['h-' + k]);
+      const c = this.cache, r = Math.round(v.rpm * 200) / 2, n = Math.round(v.nitro * 100); if (c.r !== r) { c.r = r; const e = $('g-rpm'); e.style.strokeDasharray = r + ' 200'; $('f-rpm').style.width = Math.min(100, r) + '%'; const h = r > 88; if (c.hot !== h) { c.hot = h; e.classList.toggle('hot', h); $('f-rpm').classList.toggle('hot', h); } } if (c.n !== n) { c.n = n; $('g-nos').style.strokeDasharray = n + ' 200'; $('f-nos').style.width = n + '%'; }
       const b = Math.max(0, Math.round(v.health * 100)); if (c.b !== b) { c.b = b; $('h-body').style.width = b + '%'; $('h-body').classList.toggle('low', b < 35); } const x = v.combo > 1 ? '×' + v.combo : ''; if (c.x !== x) { c.x = x; if (x) $('combo').textContent = x; $('combo').classList.toggle('on', !!x); }
     }
     toast(t, c) { const b = $('toasts'), e = el('div', 'toast ' + (c || ''), t); while (b.children.length > 2) b.firstChild.remove(); b.append(e); setTimeout(() => e.remove(), 1250); }
@@ -52,7 +54,7 @@
     }
     closeSettings() { const c = this.q0 !== G.save.settings.quality; if (c) this.on.quality(this.from); else this.show(this.from === 'pause' ? 's-pause' : 's-menu'); }
     erase() { if (!this.sure) { this.sure = true; $('set-reset').textContent = 'Press again to erase cars, coins and scores'; return; } G.resetSave(); this.sure = false; $('set-reset').textContent = 'Progress erased'; this.on.erased(); }
-    fullscreen() { const d = document, e = d.documentElement; try { if (d.fullscreenElement) d.exitFullscreen(); else if (e.requestFullscreen) { const p = e.requestFullscreen(); if (p && p.catch) p.catch(() => { }); } } catch (x) { /* not supported here */ } }
+    fullscreen() { const d = document, e = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement, f = on ? d.exitFullscreen || d.webkitExitFullscreen : e.requestFullscreen || e.webkitRequestFullscreen; try { const p = f && f.call(on ? d : e, on ? undefined : { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { }); } catch (x) { /* not allowed here */ } }
   }
   G.UI = UI; G.$ = $;
 })(window);
