@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>NH∞ Endless Highway</title>
+  <meta name="description" content="A 3D endless highway driving game that runs in your browser.">
+  <meta name="theme-color" content="#101214">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Game view"></canvas>
+
+  <!-- In-game display -->
+  <div id="hud" class="layer" hidden>
+    <div class="hud-tl">
+      <div class="big" id="h-score">0</div>
+      <div class="row"><span id="h-dist">0.00 km</span><span class="tag" id="h-level">Stage 1</span></div>
+      <div class="body-bar" title="Body condition"><span>Body</span><i><b id="h-body"></b></i></div>
+    </div>
+    <div class="hud-tr">
+      <div class="coins"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6"/><path d="M5.2 10c0-3.4 4-3.4 4.8 0s4.8 3.4 4.8 0-4-3.4-4.8 0-4.8 3.4-4.8 0z"/></svg><span id="h-coins">0</span></div>
+      <button class="icon" id="b-cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4z"/></svg></button>
+      <button class="icon" id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
+    </div>
+    <div id="combo" class="combo"></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="banner" class="banner"></div>
+    <div class="gauge">
+      <svg viewBox="0 0 220 190" aria-hidden="true">
+        <g id="g-ticks"></g>
+        <path class="track" d="M33.850 159.300A94 94 0 1 1 186.150 159.300"/>
+        <path class="rpm" id="g-rpm" d="M33.850 159.300A94 94 0 1 1 186.150 159.300" pathLength="100"/>
+        <path class="track thin" d="M48.430 148.900A76 76 0 1 1 171.570 148.900"/>
+        <path class="nos" id="g-nos" d="M48.430 148.900A76 76 0 1 1 171.570 148.900" pathLength="100"/>
+      </svg>
+      <div class="speed" id="h-speed">0</div>
+      <div class="unit" id="h-unit">km/h</div>
+      <div class="gear" id="h-gear">1</div>
+      <div class="nos-l">Nitro</div>
+    </div>
+  </div>
+
+  <!-- Touch controls -->
+  <div id="touch" class="layer" hidden>
+    <button class="pad l1" data-k="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15.500 4 6 12l9.500 8z"/></svg></button>
+    <button class="pad l2" data-k="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M8.500 4 18 12l-9.500 8z"/></svg></button>
+    <button class="pad r3" data-k="nitro" aria-label="Nitro">Nitro</button>
+    <button class="pad r2" data-k="brake" aria-label="Brake">Brake</button>
+    <button class="pad r1" data-k="gas" aria-label="Accelerate">Go</button>
+  </div>
+
+  <!-- Loading -->
+  <section id="s-load" class="screen load">
+    <div class="shield"><small>NH</small><b>∞</b></div>
+    <div class="lane" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i id="l-bar"></i></div>
+    <p id="l-text">Starting up</p>
+  </section>
+
+  <!-- Main menu -->
+  <section id="s-menu" class="screen menu" hidden>
+    <header><div class="shield"><small>NH</small><b>∞</b></div><h1>Endless <br>Highway</h1></header>
+    <nav class="board" aria-label="Main menu">
+      <button id="m-play"><svg viewBox="0 0 24 24"><path d="M12 2l8 10h-5v10H9V12H4z"/></svg><span>Drive</span><em id="m-best">First run</em></button>
+      <button id="m-garage"><svg viewBox="0 0 24 24"><path d="M4 9l8-7v5h4a6 6 0 0 1 6 6v9h-6v-8a2 2 0 0 0-2-2h-2v5z"/></svg><span>Garage</span><em id="m-cars"></em></button>
+      <button id="m-set"><svg viewBox="0 0 24 24"><path d="M20 9l-8-7v5H8a6 6 0 0 0-6 6v9h6v-8a2 2 0 0 1 2-2h2v5z"/></svg><span>Settings</span><em id="m-q"></em></button>
+    </nav>
+    <p class="hint" id="m-hint">Arrows or WASD to drive. Space for nitro. Shift to slide.</p>
+  </section>
+
+  <!-- Garage -->
+  <section id="s-garage" class="screen garage" hidden>
+    <div class="top"><button class="back" id="g-back"><svg viewBox="0 0 24 24"><path d="M15.500 4 6 12l9.500 8z"/></svg>Back</button><div class="coins"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.600"/><path d="M5.200 10c0-3.400 4-3.400 4.800 0s4.800 3.400 4.800 0-4-3.400-4.800 0-4.800 3.400-4.800 0z"/></svg><span id="g-coins">0</span></div></div>
+    <div class="card">
+      <div class="cls" id="g-class"></div><h2 id="g-name"></h2><p id="g-blurb"></p>
+      <dl id="g-stats"></dl>
+      <div class="paints" id="g-paints" role="group" aria-label="Paint colour"></div>
+      <button class="sign wide" id="g-buy"></button><p class="note" id="g-note" role="status"></p>
+    </div>
+    <div class="ups" id="g-ups"></div>
+    <div class="cars" id="g-cars"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="s-set" class="screen panel" hidden>
+    <div class="sheet">
+      <h2>Settings</h2>
+      <div class="opts" id="set-opts"></div>
+      <h3>Controls</h3>
+      <dl class="keys">
+        <dt>W / ↑</dt><dd>Accelerate</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Steer</dd><dt>Space</dt><dd>Nitro</dd>
+        <dt>Shift</dt><dd>Handbrake slide</dd><dt>C</dt><dd>Change camera</dd><dt>M</dt><dd>Sound on or off</dd><dt>Esc</dt><dd>Pause</dd>
+      </dl>
+      <div class="acts"><button class="sign" id="set-done">Done</button><button class="plain" id="set-full">Full screen</button><button class="plain" id="set-reset">Erase progress</button></div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="s-pause" class="screen panel" hidden>
+    <div class="sheet small"><h2>Paused</h2>
+      <div class="acts col"><button class="sign" id="p-go">Resume</button><button class="plain" id="p-again">Restart</button><button class="plain" id="p-set">Settings</button><button class="plain" id="p-menu">Quit to menu</button></div></div>
+  </section>
+
+  <!-- Game over -->
+  <section id="s-over" class="screen panel" hidden>
+    <div class="sheet small"><div class="cls" id="o-tag"></div><h2 id="o-title">Wrecked</h2>
+      <div class="total"><span id="o-score">0</span><em>points</em></div>
+      <dl class="res" id="o-list"></dl>
+      <div class="acts col"><button class="sign" id="o-again">Drive again</button><button class="plain" id="o-garage">Garage</button><button class="plain" id="o-menu">Main menu</button></div></div>
+  </section>
+
+  <!-- Problem -->
+  <section id="s-err" class="screen panel" hidden>
+    <div class="sheet small"><h2 id="e-title">The game stopped</h2><p id="e-text"></p><pre id="e-more"></pre><div class="acts"><button class="sign" id="e-reload">Reload</button><button class="plain" id="e-low">Reload on low graphics</button></div></div>
+  </section>
+
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#101214;color:#fff">This game needs JavaScript.</p></noscript>
+
+  <script>
+    // Show a readable message if anything fails, even while files are still loading
+    window.GAME_FAIL = function (title, text, more) {
+      var q = function (i) { return document.getElementById(i); }; if (window.GAME_DEAD) return; window.GAME_DEAD = true;
+      ['s-load', 's-menu', 's-garage', 's-set', 's-pause', 's-over', 'hud', 'touch'].forEach(function (i) { q(i).hidden = true; });
+      q('e-title').textContent = title; q('e-text').textContent = text; q('e-more').textContent = more || ''; q('s-err').hidden = false;
+      q('e-reload').onclick = function () { location.reload(); };
+      q('e-low').onclick = function () { try { var k = 'nh-infinity-save-v1', s = JSON.parse(localStorage.getItem(k) || '{}'); s.settings = s.settings || {}; s.settings.quality = 'low'; localStorage.setItem(k, JSON.stringify(s)); } catch (e) { } location.reload(); };
+    };
+    window.addEventListener('error', function (e) {
+      if (e.target && e.target.tagName === 'SCRIPT') {
+        if (/music\.js/.test(e.target.src)) return;   // the game plays without music
+        if (window.GAME_AGAIN) return;
+        try { const n = +(sessionStorage.getItem('nh-retry') || 0); if (n < 3) { sessionStorage.setItem('nh-retry', n + 1); window.GAME_AGAIN = setTimeout(() => location.reload(), 300 + n * 700); return; } } catch (x) { }   // a dropped connection: try again a few times
+        GAME_FAIL('A file did not load', 'Check your connection and reload. If you uploaded the game yourself, make sure the js and assets folders are there too.', e.target.src);
+      }
+      else if (e.message && !window.GAME_AGAIN) GAME_FAIL('The game stopped', 'Reload to try again. If it keeps happening, low graphics may help.', e.message + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+    }, true);
+  </script>
+  <script src="assets/lib/three.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/path.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/traffic.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/cars.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
