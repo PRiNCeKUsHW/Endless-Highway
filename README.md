@@ -39,7 +39,7 @@ Good to know:
 - To use another repository, upload everything here and keep the folders as they are. `index.html` has to be at the top level.
 - All paths are relative, so the game also works from a subfolder and on any other static host.
 - Keep the empty `.nojekyll` file. It tells GitHub to publish the files exactly as they are.
-- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=7` becomes `?v=8`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
+- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=8` becomes `?v=9`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
 
 ## Controls
 
@@ -134,6 +134,7 @@ js/ui.js              menus, garage and HUD logic
 assets/lib/           Three.js
 assets/fonts/         Overpass
 assets/music.js       the two music loops
+assets/sounds.js      recorded guns, explosion and bullet hits
 assets/screens/       the pictures on this page
 tests/                checks for physics, road, traffic, guns, red cars and automatic quality
 tools/                the music composer, only needed to change the music
@@ -153,5 +154,6 @@ Progress is saved in the browser with localStorage. **Settings** has a button to
 
 - [Three.js](https://threejs.org) r180, MIT licence (`assets/lib/THREE-LICENSE.txt`)
 - [Overpass](https://github.com/RedHatOfficial/Overpass) typeface, SIL Open Font Licence (`assets/fonts/OFL.txt`)
+- Guns, explosion and bullet hits (`assets/sounds.js`): CC0 recordings from freesound.org, trimmed: [machine gun](https://freesound.org/s/212601/) by pgi, [shotgun](https://freesound.org/s/473846/) by LilMati, [tank](https://freesound.org/s/239135/) by qubodup, [RPG](https://freesound.org/s/249298/) by klangfabrik, [explosion](https://freesound.org/s/563010/) by florianreichelt, [bullet hit](https://freesound.org/s/267893/) by coolguy244e
 
-Everything else, including the cars, textures, sounds and music, is made by the code in this repository. The cars are original designs and are not based on any real brand.
+Everything else, including the cars, textures, other sounds and music, is made by the code in this repository. The cars are original designs and are not based on any real brand.

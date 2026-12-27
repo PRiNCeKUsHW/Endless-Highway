@@ -62,13 +62,23 @@
   S.ping = (sr, r) => { const x = modal(sr, .22, [[1450, 26, .5], [2630, 34, .4], [4210, 46, .3], [680, 40, .5]], r); addTo(x, envl(biquad(noise(sr, .22, r), 'hp', 2500, .7, sr), sr, .0004, .03, 2), .9); return [level(x, .7)]; };
   S.beep = sr => { const x = N(sr, .09); for (let i = 0; i < x.length; i++) { const t = i / sr; x[i] = (Math.sin(TAU * 1760 * t) + .3 * Math.sin(TAU * 3520 * t)) * Math.min(1, t / .003, (.09 - t) / .02); } return [level(x, .6)]; };
 
+  const bytes = t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
+
   class Sound {
     constructor() { this.raw = {}; this.ctx = null; this.ok = false; this.buf = {}; this.eng = null; this.want = null; this.track = {}; this.last = {}; }
     /* Make the one-shot sounds during loading, so nothing stalls later */
     /* Fetch the music after the game is up. It is a script, not a download, so it also works from a folder. */
-    loadMusic() { const t = document.createElement('script'); t.src = 'assets/music.js'; t.async = true; t.onload = () => { this.mp3 = root.NH_MUSIC; this.decode(); }; document.head.append(t); }
+    loadMusic() { const t = document.createElement('script'); t.src = 'assets/music.js'; t.async = true; t.onload = () => { this.mp3 = root.NH_MUSIC; this.decode(); }; document.head.append(t); const r = document.createElement('script'); r.src = 'assets/sounds.js'; r.async = true; r.onload = () => { this.rec = root.NH_SOUNDS; this.recorded(); }; document.head.append(r); }
+    /* Recorded guns and explosions replace the made ones as soon as they are ready */
+    recorded() {
+      if (!this.ok || !this.rec) return; const M = this.rec; this.rec = root.NH_SOUNDS = null;
+      for (const k in M) this.ctx.decodeAudioData(bytes(M[k]), b => {
+        // Some browsers leave a little silence in front of an mp3: cut it, so shots are not late
+        const n = b.numberOfChannels, x = b.getChannelData(0); let i = 0; while (i < x.length && Math.abs(x[i]) < .02) i++; i = Math.max(0, i - 60); this.buf[k] = this.buffer(Array.from({ length: n }, (_, c) => b.getChannelData(c).subarray(i)), b.sampleRate);
+      }, () => { });
+    }
     decode() {
-      if (!this.ok || !this.mp3) return; const M = this.mp3; this.mp3 = null; for (const k in M) { const s = atob(M[k].mp3), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); this.ctx.decodeAudioData(b.buffer, x => { this.track[k] = { b: x, loop: M[k].loop }; if (this.want === k) { this.want = null; this.music(k); } }, () => { }); } root.NH_MUSIC = null;
+      if (!this.ok || !this.mp3) return; const M = this.mp3; this.mp3 = null; for (const k in M) { this.ctx.decodeAudioData(bytes(M[k].mp3), x => { this.track[k] = { b: x, loop: M[k].loop }; if (this.want === k) { this.want = null; this.music(k); } }, () => { }); } root.NH_MUSIC = null;
     }
     prep() { return Object.keys(S).map(k => () => { this.raw[k] = S[k](44100, G.rng(k.length * 77 + k.charCodeAt(0))); }); }
     /* Browsers only allow sound after a tap or key press, so this runs from the first one */
@@ -84,7 +94,7 @@
       // Tyre squeal: a wandering tone through narrow bands, with grit
       this.sq = this.buffer([this.squeal(sr, r)]); this.skid = loop(this.sq, 'bandpass', 1000, .5); this.whine = c.createOscillator(); this.whine.type = 'sine'; this.whineG = g(0); this.whine.connect(this.whineG).connect(this.fx); this.whine.start();
       this.cars = [0, 1, 2, 3].map(() => { const a = loop(this.pink, 'lowpass', 700, .6, null), o = c.createOscillator(), og = g(.0), p = c.createStereoPanner ? c.createStereoPanner() : g(1); a.g.disconnect(); o.type = 'sawtooth'; const lf = c.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 380; o.connect(lf).connect(og).connect(p); a.g.connect(p); p.connect(this.fx); o.start(); return { a, o, og, p, id: 0 }; });
-      for (const k in this.raw) this.buf[k] = this.buffer(this.raw[k], 44100); this.raw = {}; this.ok = true; this.volume(); if (this.spec) this.setCar(this.spec); this.decode();
+      for (const k in this.raw) this.buf[k] = this.buffer(this.raw[k], 44100); this.raw = {}; this.ok = true; this.volume(); if (this.spec) this.setCar(this.spec); this.decode(); this.recorded();
       if (c.state === 'suspended') c.resume().catch(() => { });
     }
     buffer(ch, sr) { const b = this.ctx.createBuffer(ch.length, ch[0].length, sr || this.ctx.sampleRate); ch.forEach((d, i) => b.getChannelData(i).set(d)); return b; }
