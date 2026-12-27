@@ -201,6 +201,13 @@ input[type=range] { width: 100%; accent-color: var(--yellow); height: 28px; touc
 .threat.a { background: linear-gradient(180deg, rgba(226, 47, 30, .65), transparent 18%); } .threat.a b { left: 50%; top: 13%; transform: translateX(-50%); }
 @keyframes danger { from { opacity: .45; } }
 
+/* The boss's health, top centre */
+.boss { position: absolute; left: 50%; top: 16px; width: min(400px, 38vw); transform: translateX(-50%); opacity: 0; display: grid; gap: 4px; text-align: center; font-weight: 700; font-size: 18px; line-height: 1; color: #ffb3a6; transition: opacity .3s; pointer-events: none; }
+.boss.on { opacity: 1; }
+.boss i { height: 14px; border-radius: 7px; background: rgba(8, 10, 11, .75); border: 2px solid rgba(255, 255, 255, .7); overflow: hidden; }
+.boss b { display: block; height: 100%; width: 100%; background: var(--red); transition: width .15s; }
+.boss.mad b { animation: danger .25s infinite alternate; background: #ff7a1a; }
+
 /* Touch controls */
 body { --w: min(88px, calc((100vw - 68px) / 4)); }
 .pad { position: absolute; bottom: calc(var(--padb) + 8px); width: var(--w); height: 86px; border-radius: 18px; background: rgba(12, 14, 15, .46); border: 2px solid rgba(243, 246, 242, .4); font-weight: 700; font-size: 18px; display: grid; place-items: center; touch-action: none; }
@@ -246,3 +253,5 @@ body.touch .combo { top: auto; bottom: 46%; left: calc(var(--pad) + 4px); transf
   .sheet { padding: 14px 20px; } .sheet h2 { font-size: 28px; margin-bottom: 8px; } .acts { margin-top: 12px; } .total span { font-size: 40px; } .res { gap: 2px 12px; margin-top: 6px; padding-top: 8px; } #s-pause .acts.col, #s-over .acts.col { flex-direction: row; }
 }
 @media (prefers-reduced-motion: reduce) { .menu header, .board, .hint, .sheet { animation: none; } }
+@media (max-width: 620px) and (orientation: portrait) { .boss { top: calc(var(--padt) + 222px); width: 62vw; font-size: 15px; gap: 3px; } .boss.on ~ .threat.a b { top: calc(var(--padt) + 262px); } body.touch .boss.on ~ .banner { top: calc(var(--padt) + 262px); } }
+@media (max-height: 520px) { .boss { top: 10px; width: 30vw; font-size: 14px; } .boss i { height: 11px; } .threat.a b { top: 17%; } }

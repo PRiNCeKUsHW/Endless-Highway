@@ -285,12 +285,12 @@
     });
     m.userData.u = U; return m;
   }
-  G.partMat = function (inst) {
+  G.partMat = function (inst, dark) {   // dark: stays dark even in your headlights
     const U = { uS: uni(new T.Vector4()), uTint: uni(new T.Color(1, 1, 1)) }, m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide });
-    G.mat(m, { key: 'part' + (inst ? 1 : 0), uniforms: U, defines: inst ? { INST: 1 } : { SELF: 1 }, vPars: 'attribute vec4 aM; varying vec4 vM, vS;\n#ifdef INST\nattribute vec4 iS; attribute vec3 aW;\n#else\nuniform vec4 uS;\n#endif',
+    G.mat(m, { key: 'part' + (dark ? 2 : inst ? 1 : 0), uniforms: U, defines: inst ? { INST: 1 } : { SELF: 1 }, vPars: 'attribute vec4 aM; varying vec4 vM, vS;\n#ifdef INST\nattribute vec4 iS; attribute vec3 aW;\n#else\nuniform vec4 uS;\n#endif',
       vPos: 'vM = aM;\n#ifdef INST\nvS = iS; if (aW.z > .5) { float c = cos(iS.x), s = sin(iS.x); vec2 q = transformed.yz - aW.xy; transformed.yz = aW.xy + vec2(q.x * c + q.y * s, -q.x * s + q.y * c); }\n#ifdef USE_INSTANCING_COLOR\nif (aM.w < .5 || aM.w > 1.5) vColor.xyz /= max(instanceColor.xyz, vec3(.001));\n#endif\n#else\nvS = uS;\n#endif', fPars: 'varying vec4 vM, vS; uniform vec3 uTint;',
       fColor: 'gTun = vS.w; gSun = 1. - gTun * .9; gEnv = 1. - .86 * gTun; gIrr += vec3(1., .74, .46) * gTun * 1.5;\n#ifndef INST\nif (vM.w > .5 && vM.w < 1.5) diffuseColor.rgb *= uTint;\n#endif',
-      fRough: 'roughnessFactor = vM.x; metalnessFactor = vM.y;', fMaps: inst ? DIM : '', fEmit: 'totalEmissiveRadiance += vColor.rgb * vM.z; if (vM.w > 3.5) totalEmissiveRadiance += vec3(1., .022, .010) * (mix(.16, 1.7, max(uLamp, gTun)) + vS.y * 7.5); else if (vM.w > 1.5 && (vS.z > 1.5 || vS.z * (vM.w - 2.5) > .3)) totalEmissiveRadiance += ' + AMBER + ';' });
+      fRough: 'roughnessFactor = vM.x; metalnessFactor = vM.y;', fMaps: inst ? DIM : dark ? DIM + ' reflectedLight.directDiffuse *= 1. - .95 * nite; reflectedLight.directSpecular *= 1. - .97 * nite; reflectedLight.indirectSpecular *= 1. - .8 * nite; reflectedLight.indirectDiffuse *= 1. - .5 * nite;' : '', fEmit: 'totalEmissiveRadiance += vColor.rgb * vM.z; if (vM.w > 3.5) totalEmissiveRadiance += vec3(1., .022, .010) * (mix(.16, 1.7, max(uLamp, gTun)) + vS.y * 7.5); else if (vM.w > 1.5 && (vS.z > 1.5 || vS.z * (vM.w - 2.5) > .3)) totalEmissiveRadiance += ' + AMBER + ';' });
     m.userData.u = U; return m;
   };
   function mapsOf(P, small) { const o = { anisotropy: small ? 4 : 8 }; return { C: G.tex.fromCanvas(P.c[0].canvas, true, o), M: G.tex.fromCanvas(P.c[1].canvas, false, o), E: G.tex.fromCanvas(P.c[2].canvas, false, o) }; }
@@ -394,8 +394,8 @@
       for (const k in this.sets) { const s = this.sets[k]; s.nh = s.nl = 0; } const night = G.U.uLamp.value, pt = {}, at = {}; let ng = 0, np = 0, ns = 0, nt = 0; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
       for (const o of list) {
         if (!o.on) continue; path.at(o.s, at); path.point(o.s, o.d, 0, pt); const x = pt.x - org.x, y = pt.y - org.y + (o.hop || 0), z = pt.z - org.z, s = this.sets[o.type], dist = Math.hypot(x - cx, z - cz), hi = s.one || dist < 62, back = o.dir < 0 && !o.hit ? Math.PI : 0, th = at.th + o.psi + back;
-        _e.set(Math.atan(at.g) * (back ? -1 : 1), -th, o.dir > 0 && o.type === 'bike' ? -o.psi * 4 : 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, y, z); if (o.roll) { _q.multiply(_qr.setFromAxisAngle(_ax, -o.roll)); _p.y += o.H / 2; _p.sub(_s.set(0, o.H / 2, 0).applyQuaternion(_q)); } _m.compose(_p, _q, _s1); const i = hi ? s.nh++ : s.nl++, set = hi ? s.hi : s.lo; if (i >= 26) { if (hi) s.nh--; else s.nl--; continue; }
-        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length]; _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P); if (o.dead) _c.setRGB(.012, .011, .011); else if (o.foe) _c.setRGB(.62, .004, .004);   // burnt out, or out to get you
+        _e.set(Math.atan(at.g) * (back ? -1 : 1), -th, o.dir > 0 && o.type === 'bike' ? -o.psi * 4 : 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, y, z); if (o.roll) { _q.multiply(_qr.setFromAxisAngle(_ax, -o.roll)); _p.y += o.H / 2; _p.sub(_s.set(0, o.H / 2, 0).applyQuaternion(_q)); } _m.compose(_p, _q, o.size > 1 ? _s.set(o.size, o.size, o.size) : _s1); const i = hi ? s.nh++ : s.nl++, set = hi ? s.hi : s.lo; if (i >= 26) { if (hi) s.nh--; else s.nl--; continue; }
+        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length]; _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P); if (o.dead) _c.setRGB(.012, .011, .011); else if (o.foe === 'boss') _c.setRGB(.20, .003, .003); else if (o.foe) _c.setRGB(.62, .004, .004);   // burnt out, or out to get you
         for (const m of set) { m.setMatrixAt(i, _m); m.setColorAt(i, _c); m.userData.s.setXYZW(i, o.spin % 6.28318, o.brake, o.lamp, tun); }
         if (o.lamp && nt < 95 && dist < 180) {
           const front = (cx - x) * Math.sin(th) - (cz - z) * Math.cos(th) > 0, [a, b, c, d] = TURN[o.type][front ? 1 : 0], k = .45 / Math.max(dist, 1), sz = (.62 + dist * .021) * (1 + .5 * night) * sat((180 - dist) / 50);   // drawn a little nearer, clear of the bodywork; grows with distance so it can be seen from far behind

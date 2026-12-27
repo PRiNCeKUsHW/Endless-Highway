@@ -1,27 +1,39 @@
 /* Red cars that hunt you. Rammers come alongside and swerve into you; gunners get ahead and fire back.
+   Every third stage a boss truck blocks the way: it rolls bombs at you and shoots, and gets angrier as it breaks.
    Every attack is announced first and can be dodged. They live in the traffic list, so they are drawn, shot and blown up like any other vehicle. */
 (function (root) {
   'use strict';
   const G = root.G, { clamp, lerp, sat } = G;
   const KIND = { ram: { type: 'sedan', hp: 170 }, gun: { type: 'suv', hp: 200 } };
-  const RAM = { warn: 1.15, lock: .7, time: .9, side: 7.5 }, GUN = { warn: 1.5, lock: .75, shots: 6, gap: .11, speed: 120, hurt: .032 }, STAY = 45;
+  const RAM = { warn: 1.15, lock: .7, time: .9, side: 7.5 }, GUN = { warn: 1.5, lock: .75, shots: 6, gap: .11, speed: 120, hurt: .032 }, STAY = 45, BOSS = { hp: 1500, size: 1.3, every: 3, stay: 110, warn: 1.15, slower: 13 };
 
   class Rivals {
-    constructor(seed) { this.r = G.rng(seed || 1); this.next = undefined; this.shots = []; this.wave = 0; this.queue = []; }
+    constructor(seed) { this.r = G.rng(seed || 1); this.next = undefined; this.shots = []; this.wave = 0; this.queue = []; this.bossAt = BOSS.every; this.bosses = 0; this.rows = 0; }
     alive(T) { return T.list.filter(o => o.on && o.foe && !o.dead); }
     /* Bring one up from behind. Returns the vehicle, or null when there is no room yet */
     add(kind, car, T) {
       const K = KIND[kind], lane = this.r.pick([0, 1, 2].filter(l => Math.abs(G.ROAD.lanes[l] - car.d) > 1.8)), o = T.spawn(1, car.s - 75, lane, K.type); if (!o) return null;
       const lv = 1 + .12 * Math.min(8, car.dist / 1500); return Object.assign(o, { foe: kind, v: car.vx + 8, fvd: 0, mode: 'chase', mt: 0, rest: 2, age: 0, dazed: 0, hp: K.hp * lv, hp0: K.hp * lv, m: K.type === 'suv' ? 1900 : 1500, side: 0, aim: car.d, hold: car.vx, left: 0, color: 0, passed: false });
     }
+    /* The boss waits far ahead and lets you catch up */
+    boss(car, T) {
+      const o = T.spawn(1, car.s + this.r.range(300, 380), this.r.int(0, 2), 'truck'); if (!o) return null; const hp = BOSS.hp * (1 + .4 * this.bosses++);
+      return Object.assign(o, { foe: 'boss', size: BOSS.size, hw: o.hw * BOSS.size, hl: o.hl * BOSS.size, H: o.H * BOSS.size, v: car.vx, fvd: 0, mode: 'chase', mt: 0, rest: 1.5, age: 0, dazed: 0, hp, hp0: hp, side: 0, aim: car.d, hold: car.vx, left: 0, plan: 'bomb', turn: 0, color: 0, passed: false });
+    }
+    /* Throw a row of bombs out of the back. They roll along behind the truck, so you have time to see which lane is free */
+    drop(o, car, C, two) {
+      const L = G.ROAD.lanes, near = L.reduce((a, d, i) => Math.abs(d - car.d) < Math.abs(L[a] - car.d) ? i : a, 0), row = 'b' + ++this.rows;
+      for (const l of two ? [near, (near + this.r.int(1, 2)) % 3] : [near]) C.mines.push({ s: o.s - o.hl - .5, d: o.d, to: L[l], lane: l, row, hp: 1, v: Math.max(0, Math.min(o.v, car.vx) - BOSS.slower), hop: 1.1 }); C.events.push({ type: 'bomb', o });
+    }
     update(dt, car, T, C, dens) {
-      const foes = this.alive(T);
+      const foes = this.alive(T), big = foes.find(o => o.foe === 'boss'), due = 1 + Math.floor(car.dist / 1500) >= this.bossAt; C.hold = !!big;
       if (car.alive) {
         if (this.next === undefined) this.next = car.s + 1000;
-        if (!foes.length && !this.queue.length && car.s > this.next) { this.wave++; const n = this.wave < 3 ? 1 : 1 + (this.r.chance(sat(dens * 1.6)) ? 1 : 0) + (this.r.chance(sat(dens * 1.4 - .4)) ? 1 : 0); for (let i = 0; i < n; i++) this.queue.push({ kind: this.wave === 1 ? 'ram' : this.wave === 2 ? 'gun' : this.r.chance(.55) ? 'ram' : 'gun', t: i * 2.5 }); this.next = 1e12; }
+        if (due) { this.queue.length = 0; for (const o of foes) if (o.foe !== 'boss' && o.mode === 'chase') { o.mode = 'leave'; o.mt = 0; } if (!foes.length) { const o = this.boss(car, T); if (o) { this.bossAt += BOSS.every; this.next = 1e12; C.events.push({ type: 'boss', o }); } } }
+        else if (!foes.length && !this.queue.length && car.s > this.next) { this.wave++; const n = this.wave < 3 ? 1 : 1 + (this.r.chance(sat(dens * 1.6)) ? 1 : 0) + (this.r.chance(sat(dens * 1.4 - .4)) ? 1 : 0); for (let i = 0; i < n; i++) this.queue.push({ kind: this.wave === 1 ? 'ram' : this.wave === 2 ? 'gun' : this.r.chance(.55) ? 'ram' : 'gun', t: i * 2.5 }); this.next = 1e12; }
         for (const q of this.queue) q.t -= dt;
         if (this.queue.length && this.queue[0].t <= 0) { const o = this.add(this.queue[0].kind, car, T); if (o) { this.queue.shift(); C.events.push({ type: 'foe', o, first: foes.length === 0 }); } }
-        if (this.next === 1e12 && !foes.length && !this.queue.length) this.next = car.s + lerp(800, 420, sat(dens)) * this.r.range(.8, 1.3);
+        if (this.next === 1e12 && !this.alive(T).length && !this.queue.length) this.next = car.s + lerp(800, 420, sat(dens)) * this.r.range(.8, 1.3);
       } else this.queue.length = 0;
       const busy = foes.some(o => o.mode === 'warn' || o.mode === 'act');
       for (const o of foes) if (!o.hit) this.drive(o, dt, car, T, C, foes, busy);
@@ -29,7 +41,7 @@
     }
     drive(o, dt, car, T, C, foes, busy) {
       const R = G.ROAD, r = this.r, ds = o.s - car.s, ram = o.foe === 'ram', fit = car.alive && car.vx > 12; o.age += dt; o.mt += dt; o.rest -= dt; o.dazed -= dt;
-      if (o.mode !== 'leave' && (!car.alive || o.age > STAY && o.mode === 'chase')) { o.mode = 'leave'; o.mt = 0; }
+      if (o.mode !== 'leave' && (!car.alive || o.age > (o.foe === 'boss' ? BOSS.stay : STAY) && o.mode === 'chase')) { o.mode = 'leave'; o.mt = 0; if (o.foe === 'boss' && car.alive) C.events.push({ type: 'escaped', o }); }
       const lo = R.rail + o.hw + .25, hi = -R.median - o.hw - .25, set = m => { o.mode = m; o.mt = 0; };
       // Where it wants to be: ds metres ahead of you, at d across the road
       let wantS, wantD, push = 7.5;
@@ -40,14 +52,23 @@
         if (o.mode === 'chase' && open && fit && !busy && o.rest <= 0 && ds > -.5 && ds < 3 && Math.abs(o.v - car.vx) < 3.5 && Math.abs(o.d - wantD) < 1.1) { set('warn'); C.events.push({ type: 'warn', o, side: o.side }); }
         else if (o.mode === 'warn' && o.mt > RAM.warn) { set('act'); o.touched = false; } else if (o.mode === 'warn' && o.mt < RAM.warn - RAM.lock) o.hold = car.vx;   // from here on it commits: brake or shoot ahead and it misses
         if (o.mode === 'act' && (o.mt > RAM.time || o.touched)) { if (!o.touched && car.alive) C.events.push({ type: 'dodge', o }); set('chase'); o.rest = r.range(2.2, 4) ; }
+      } else if (o.foe === 'boss') {
+        const mad = o.hp < o.hp0 * .4; wantS = 36; if (o.lane2 === undefined || r.chance(dt * (mad ? .35 : .15)) && o.mode === 'chase') o.lane2 = R.lanes[r.int(0, 2)]; wantD = o.lane2;
+        if (o.mode === 'chase' && fit && o.rest <= 0 && ds > 20 && ds < 50) { o.plan = ++o.turn % 3 === 0 ? 'gun' : 'bomb'; set('warn'); C.events.push({ type: 'warn', o, side: 0 }); }
+        else if (o.mode === 'warn') {
+          if (o.plan === 'gun') { if (o.mt < GUN.warn - GUN.lock) o.aim = car.d; if (o.mt > GUN.warn) { set('act'); o.left = GUN.shots + 3; } }
+          else if (o.mt > BOSS.warn) { this.drop(o, car, C, r.chance(mad ? .75 : .35)); set('act'); o.left = mad ? 1 : 0; }
+        }
+        else if (o.mode === 'act' && o.plan === 'gun') this.burst(o, ds, car, C, set, mad ? 1.2 : 2);
+        else if (o.mode === 'act' && o.mt > 1.5) { if (o.left-- > 0) { this.drop(o, car, C, false); o.mt = 0; } else { set('chase'); o.rest = mad ? .5 : 1.4; } }
       } else {
         wantS = 30; wantD = o.lane2 === undefined || o.rest > 1 && r.chance(dt * .3) ? o.lane2 = R.lanes[r.int(0, 2)] : o.lane2;
         if (o.mode === 'chase' && fit && !busy && o.rest <= 0 && ds > 15 && ds < 62) { set('warn'); C.events.push({ type: 'warn', o, side: 0 }); }
         else if (o.mode === 'warn') { if (o.mt < GUN.warn - GUN.lock) o.aim = car.d; if (o.mt > GUN.warn) { set('act'); o.left = GUN.shots; } }
-        else if (o.mode === 'act' && o.mt > GUN.gap) { o.mt = 0; o.left--; const vs = o.v - GUN.speed, t = Math.max(.1, ds / Math.max(30, car.vx - vs)); this.shots.push({ s: o.s - o.hl, d: o.d, h: 1.5, vs, vd: (o.aim + (r() - .5) * .5 - o.d) / t, vh: -.8 / t, t: 0 }); C.events.push({ type: 'foeshot', o }); if (o.left <= 0) { set('chase'); o.rest = r.range(2.5, 4.5); } }
+        else if (o.mode === 'act') this.burst(o, ds, car, C, set, r.range(2.5, 4.5));
       }
       // Speed: close the gap quickly, but plan the braking
-      const top = Math.max(car.vx + 36, 30); let v = o.mode === 'leave' ? (car.alive ? Math.max(8, car.vx - 18) : 40) : clamp(car.vx + clamp((wantS - ds) * .95, -13, 34), 6, top);
+      const top = Math.max(car.vx + 36, 30); let v = o.mode === 'leave' ? (car.alive ? Math.max(8, car.vx - 18) : 40) : clamp(car.vx + clamp((wantS - ds) * .95, o.foe === 'boss' ? -30 : -13, 34), 6, top);
       if (o.mode === 'act' && ram) { v = o.hold; wantD = car.d; push = RAM.side; } else if (o.mode === 'warn' && ram) { wantD = car.d + o.side * 3.3; if (o.mt > RAM.warn - RAM.lock) v = o.hold; }
       const w = this.clear(o, wantD, car, T, foes, o.mode === 'act' && ram); if (!(o.mode === 'act' && ram)) wantD = w.d; v = Math.min(v, w.v);
       const over = Math.abs(o.d - car.d) - o.hw - car.hw;
@@ -59,6 +80,11 @@
       // It is not immune to traffic
       for (const q of T.list) { if (!q.on || q === o || q.dir < 0 || q.foe && !q.dead || Math.abs(q.s - o.s) > 14 || Math.abs((q.hop || 0) - o.hop) > 1.2) continue; const k = G.obb(o, q); if (!k) continue; T.knock(q); G.asBody(o, () => { const vn = G.bounce(o, q, k, .2); if (vn > 1) { o.hp -= vn * 2.5; C.events.push({ type: 'crunch', o, v: vn }); } }); }
       if (o.hop > 0 || o.hopV > 0) { o.hopV -= 9.81 * dt; o.hop = Math.max(0, o.hop + o.hopV * dt); if (!o.hop) o.hopV = o.roll = o.rollV = 0; }
+    }
+    /* One shot after another along the line that was marked */
+    burst(o, ds, car, C, set, rest) {
+      if (o.mt < GUN.gap) return; o.mt = 0; o.left--;
+      const vs = o.v - GUN.speed, t = Math.max(.1, ds / Math.max(30, car.vx - vs)); this.shots.push({ s: o.s - o.hl, d: o.d, h: 1.5, vs, vd: (o.aim + (this.r() - .5) * .5 - o.d) / t, vh: -.8 / t, t: 0 }); C.events.push({ type: 'foeshot', o }); if (o.left <= 0) { set('chase'); o.rest = rest; }
     }
     /* Room beside you on one side: -1 when there is none, more when it is the side it is already on */
     beside(o, car, side, T, foes) {

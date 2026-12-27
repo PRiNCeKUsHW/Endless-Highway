@@ -31,19 +31,19 @@
       const v0 = r.range(T.v[0], T.v[1]) / 3.6 * [1.10, 1.0, 0.9][lane];
       Object.assign(o, { on: true, type, dir, lane, s, d, dFrom: d, dTo: d, lc: 0, blink: 0, lamp: 0, wait: 0, think: r() * 1.5, v: v0, v0, a: 0, psi: 0, hl, hw: T.W / 2, H: T.H, m: T.m,
         brake: 0, spin: r() * 6, hit: false, vs: 0, vd: 0, w: 0, hitT: 0, passed: s < (this.ps || 0), color: r(), near: 99, wob: r() * 9, uid: (this.uid = (this.uid || 0) + 1), honk: 0,
-        hp: T.hp, hp0: T.hp, dead: false, foe: null, hop: 0, hopV: 0, roll: 0, rollV: 0 });
+        hp: T.hp, hp0: T.hp, dead: false, foe: null, size: 1, hop: 0, hopV: 0, roll: 0, rollV: 0 });
       return o;
     }
     fill(ps, dens) { this.ps = ps; for (let i = 0; i < 40; i++) this.balance(ps, dens, true); }
     balance(ps, dens, first) {
       const n = this.list.reduce((a, o) => (o.on ? (o.dir > 0 ? a[0]++ : a[1]++) : 0, a), [0, 0]), r = this.r;
-      if (n[0] < Math.round(lerp(9, 27, dens))) { const s = first ? ps + r.range(130, 640) : (r.chance(0.86) ? ps + r.range(560, 700) : ps - r.range(120, 170)); this.spawn(1, s); }
-      if (n[1] < Math.round(lerp(8, 17, dens))) this.spawn(-1, first ? ps + r.range(-80, 660) : ps + r.range(620, 720));
+      if (n[0] < (dens < 0 ? 4 : Math.round(lerp(9, 27, dens)))) { const s = first ? ps + r.range(130, 640) : (r.chance(0.86) ? ps + r.range(560, 700) : ps - r.range(120, 170)); this.spawn(1, s); }
+      if (n[1] < Math.round(lerp(8, 17, Math.max(0, dens)))) this.spawn(-1, first ? ps + r.range(-80, 660) : ps + r.range(620, 720));
     }
     update(dt, car, dens, opt) {
       const ps = car.s; this.ps = ps; this.t += dt; opt = opt || {};
       this.balance(ps, dens);
-      const L = this.list, R = G.ROAD, aggr = dens;
+      const L = this.list, R = G.ROAD, aggr = Math.max(0, dens);
       for (const o of L) {
         if (!o.on) continue;
         if (o.s < ps - 190 || o.s > ps + 760) { o.on = false; continue; }

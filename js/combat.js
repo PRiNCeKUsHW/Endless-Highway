@@ -22,7 +22,7 @@
 
   class Combat {
     constructor(seed, owned) {
-      this.r = G.rng(seed || 1); this.owned = owned || { mg: 0 }; this.shots = []; this.mines = []; this.fuses = []; this.events = []; this.ammo = {}; this.heat = 0; this.hot = false; this.wait = 0; this.target = null; this.row = 0;
+      this.r = G.rng(seed || 1); this.owned = owned || { mg: 0 }; this.shots = []; this.mines = []; this.fuses = []; this.events = []; this.ammo = {}; this.heat = 0; this.hot = false; this.wait = 0; this.target = null; this.row = 0; this.hold = false; this.after = [];
       for (const g of G.GUNS) this.ammo[g.id] = g.ammo || 0; this.gun = G.GUNS[0];
     }
     has(id) { return this.owned[id] !== undefined; }
@@ -58,14 +58,16 @@
       this.wait -= dt; this.heat = Math.max(0, this.heat - dt * (this.hot ? .42 : fire ? .12 : .5)); if (this.hot && this.heat < .3) this.hot = false;
       this.target = car.alive ? this.aim(car, T) : null;
       if (fire && car.alive && this.wait <= 0) { if (this.ready) { this.fire(car); this.wait = 1 / this.gun.rate; } else { this.wait = .3; this.events.push({ type: 'empty' }); } }
-      this.fly(dt, car, T); this.lay(car, dens);
+      this.fly(dt, car, T); if (this.hold) this.nextMine = Math.max(this.nextMine || 0, car.s + 700); else this.lay(car, dens);
+      for (let i = this.after.length - 1; i >= 0; i--) { const b = this.after[i]; if ((b.t -= dt) > 0) continue; this.after.splice(i, 1); this.events.push({ type: 'boom', s: b.o.s + (this.r() - .5) * 8, d: b.o.d + (this.r() - .5) * 2, size: b.k }); }
       for (let i = this.mines.length - 1; i >= 0; i--) {
-        const m = this.mines[i]; if (m.s < car.s - 30) { this.mines.splice(i, 1); continue; }
-        const run = Math.max(0, car.vx) * dt;   // you may cover more than the mine's width in one frame
+        const m = this.mines[i]; if (m.v !== undefined) { m.s += m.v * dt; m.v = Math.max(0, m.v - 2.5 * dt); m.d = G.approach(m.d, m.to, 8 * dt); m.hop = Math.max(0, m.hop - 2.6 * dt); }   // thrown by the boss: still rolling
+        if (m.s < car.s - 30) { this.mines.splice(i, 1); continue; }
+        const run = Math.max(0, car.vx - (m.v || 0)) * dt;   // you may cover more than the mine's width in one frame
         if (car.alive && (car.air || 0) < .5 && m.s < car.s + car.hl + .3 && m.s > car.s - car.hl - .3 - run && Math.abs(m.d - car.d) < car.hw + .45) { this.mines.splice(i, 1); this.hurt(car, MINE.hurt, m, 4.6); this.boom(m.s, m.d, MINE.r, 130, T, null, null, 1); }
       }
       // A badly hurt vehicle burns, then goes up; blasts set each other off a moment apart
-      for (const o of T.list) if (o.on && !o.dead && o.hp < o.hp0 * .22) { o.hp -= o.hp0 * .05 * dt; if (o.hp <= 0) this.kill(o, car, T); }
+      for (const o of T.list) if (o.on && !o.dead && o.hp < (o.foe === 'boss' ? 1e-6 : o.hp0 * .22)) { o.hp -= o.hp0 * .05 * dt; if (o.hp <= 0) this.kill(o, car, T); }
       for (let i = this.fuses.length - 1; i >= 0; i--) { const f = this.fuses[i]; if ((f.t -= dt) > 0) continue; this.fuses.splice(i, 1); if (f.o.on && f.o.uid === f.uid) this.kill(f.o, car, T); }
     }
     fly(dt, car, T) {
@@ -103,7 +105,8 @@
     kill(o, car, T) {
       if (o.dead) return; o.dead = true; o.hp = 0; T.knock(o); o.blink = 0; o.m *= .45;   // a burnt shell is lighter, so running into it costs you less
       const R = G.ROAD, gap = o.d - car.d, away = Math.abs(gap) > .8 ? Math.sign(gap) : o.d < R.lanes[1] ? -1 : 1, light = o.m < 1500, k = light ? 1 : .3;
-      if (o.dir > 0) o.vd += away * lerp(3.5, 6.5, this.r()) * k; o.w += away * lerp(.4, 1.6, this.r()) * k;
+      if (o.foe === 'boss') { o.m = 1100; o.fvd = 0; for (let i = 0; i < 5; i++) this.after.push({ t: .15 + i * .24, o, k: 1 + this.r() * .9 }); }   // goes up in stages
+      if (o.dir > 0) o.vd += (o.foe === 'boss' ? 14 : 1) * away * lerp(3.5, 6.5, this.r()) * k; o.w += away * lerp(.4, 1.6, this.r()) * k;
       if (light) G.launch(o, lerp(5, 7.2, this.r()), away); else G.launch(o, 1.6, 0);
       this.events.push({ type: 'kill', o }); this.boom(o.s, o.d, light ? 6 : 9, light ? 45 : 90, T, car, o);
     }
@@ -117,7 +120,7 @@
       }
     }
     /* Seconds until you reach a mine in your lane, or null */
-    danger(car) { let t = null; for (const m of this.mines) { const ds = m.s - car.s; if (ds > 0 && Math.abs(m.d - car.d) < car.hw + .7) { const q = ds / Math.max(car.vx, 8); if (t === null || q < t) t = q; } } return t; }
+    danger(car) { let t = null; for (const m of this.mines) { const ds = m.s - car.s; if (ds > 0 && Math.abs(m.d - car.d) < car.hw + .7) { const q = ds / Math.max(car.vx - (m.v || 0), 8); if (t === null || q < t) t = q; } } return t; }
   }
   G.Combat = Combat;
 })(typeof window !== 'undefined' ? window : globalThis);
