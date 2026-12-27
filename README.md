@@ -39,7 +39,7 @@ Good to know:
 - To use another repository, upload everything here and keep the folders as they are. `index.html` has to be at the top level.
 - All paths are relative, so the game also works from a subfolder and on any other static host.
 - Keep the empty `.nojekyll` file. It tells GitHub to publish the files exactly as they are.
-- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=10` becomes `?v=11`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
+- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=11` becomes `?v=12`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
 
 ## Controls
 
@@ -133,7 +133,8 @@ js/audio.js           engine, tyres, wind, rain, gun and crash sounds
 js/ui.js              menus, garage and HUD logic
 assets/lib/           Three.js
 assets/fonts/         Overpass
-assets/music.js       the two music loops
+assets/menu/          ten menu songs; a different one plays each time the game opens
+assets/music.js       the driving music, and a spare menu tune
 assets/sounds.js      recorded guns, explosion and bullet hits
 assets/screens/       the pictures on this page
 tests/                checks for physics, road, traffic, guns, red cars and automatic quality
@@ -145,7 +146,7 @@ tools/                the music composer, only needed to change the music
 - **Cars:** names, prices and performance are in `G.CARS` in `js/physics.js`. Body shapes are in `SHAPES` in `js/cars.js`.
 - **Guns:** prices, damage and range are in `G.GUNS` in `js/combat.js`. How much each vehicle takes is `hp` in `js/traffic.js`.
 - **Weather:** see `WEATHER` at the top of `game.js`.
-- **Music:** open `tools/compose-music.html` in a browser.
+- **Music:** the menu songs are listed in `G.SONGS` in `js/audio.js`. For the driving music, open `tools/compose-music.html` in a browser.
 - **Tests:** run `node --test "tests/*.test.js"` with Node 20 or newer. The game itself does not need Node.
 
 Progress is saved in the browser with localStorage. **Settings** has a button to erase it.
@@ -156,4 +157,6 @@ Progress is saved in the browser with localStorage. **Settings** has a button to
 - [Overpass](https://github.com/RedHatOfficial/Overpass) typeface, SIL Open Font Licence (`assets/fonts/OFL.txt`)
 - Guns, explosion and bullet hits (`assets/sounds.js`): CC0 recordings from freesound.org, trimmed: [machine gun](https://freesound.org/s/212601/) by pgi, [shotgun](https://freesound.org/s/473846/) by LilMati, [tank](https://freesound.org/s/239135/) by qubodup, [RPG](https://freesound.org/s/249298/) by klangfabrik, [explosion](https://freesound.org/s/563010/) by florianreichelt, [bullet hit](https://freesound.org/s/267893/) by coolguy244e
 
-Everything else, including the cars, textures, other sounds and music, is made by the code in this repository. The cars are original designs and are not based on any real brand.
+- Menu songs (`assets/menu/`): CC0, some shortened to a loop: [Goth/Emo Type Beat](https://freesound.org/s/437522/) by YellowTree, [Phonk Song](https://freesound.org/s/704410/) by Seth_Makes_Sounds, [Vintage Trap Beat](https://freesound.org/s/519491/) by Teacoma, [Cyberpunk Beat](https://freesound.org/s/525290/) by Disquantic, [Trance / trap / electronic](https://opengameart.org/content/trance-trap-electronic-237) by Dizzy Crow, [Anti Matter Magic and Currents](https://opengameart.org/content/t-t-free-cyberpunk-pack) by tricksntraps, [Cyberpunk Moonlight Sonata](https://opengameart.org/content/cyberpunk-moonlight-sonata) by Joth, [Chase](https://opengameart.org/content/chase-2) by Adiutorium, [Hunter-class Lifeform](https://opengameart.org/content/hunter-class-lifeform) by vitalezzz
+
+Everything else, including the cars, textures, other sounds and driving music, is made by the code in this repository. The cars are original designs and are not based on any real brand.

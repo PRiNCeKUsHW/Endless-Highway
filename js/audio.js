@@ -64,11 +64,23 @@
 
   const bytes = t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
 
+  /* Menu songs, one file each in assets/menu. Only the one picked is fetched. */
+  G.SONGS = ['goth', 'phonk', 'vintage', 'dizzy', 'cyber', 'anti', 'currents', 'moon', 'chase', 'hunter'];
+  /* r: 0 to 1. Any song but the last one */
+  G.pickSong = (last, r) => { const l = G.SONGS.filter(s => s !== last); return l[Math.floor(r * l.length)]; };
+
   class Sound {
     constructor() { this.raw = {}; this.ctx = null; this.ok = false; this.buf = {}; this.eng = null; this.want = null; this.track = {}; this.last = {}; }
     /* Make the one-shot sounds during loading, so nothing stalls later */
     /* Fetch the music after the game is up. It is a script, not a download, so it also works from a folder. */
-    loadMusic() { const t = document.createElement('script'); t.src = 'assets/music.js'; t.async = true; t.onload = () => { this.mp3 = root.NH_MUSIC; this.decode(); }; document.head.append(t); const r = document.createElement('script'); r.src = 'assets/sounds.js?v=2'; r.async = true; r.onload = () => { this.rec = root.NH_SOUNDS; this.recorded(); }; document.head.append(r); }
+    loadMusic() {
+      const add = (src, ok, no) => { const t = document.createElement('script'); t.src = src; t.async = true; t.onload = ok; if (no) t.onerror = no; document.head.append(t); };
+      let last = null; try { last = root.localStorage.getItem('nh-song'); } catch (e) { /* private browsing */ } const id = G.pickSong(last, Math.random()); this.song = id;
+      const got = m => { this.mp3 = Object.assign(this.mp3 || {}, m); this.decode(); }, own = () => { this.song = null; if (this.spare) got({ menu: this.spare }); this.spare = null; };   // own: the menu tune made for this game, if a song does not arrive
+      add(`assets/menu/${id}.js?v=1`, () => { try { root.localStorage.setItem('nh-song', id); } catch (e) { /* as above */ } got({ menu: root.NH_SONG }); root.NH_SONG = null; }, own);
+      add('assets/music.js', () => { const M = root.NH_MUSIC; root.NH_MUSIC = null; if (this.song) this.spare = M.menu; got(this.song ? { drive: M.drive } : M); });
+      add('assets/sounds.js?v=2', () => { this.rec = root.NH_SOUNDS; this.recorded(); });
+    }
     /* Recorded guns and explosions replace the made ones as soon as they are ready */
     recorded() {
       if (!this.ok || !this.rec) return; const M = this.rec; this.rec = root.NH_SOUNDS = null;
@@ -78,7 +90,7 @@
       }, () => { });
     }
     decode() {
-      if (!this.ok || !this.mp3) return; const M = this.mp3; this.mp3 = null; for (const k in M) { this.ctx.decodeAudioData(bytes(M[k].mp3), x => { this.track[k] = { b: x, loop: M[k].loop }; if (this.want === k) { this.want = null; this.music(k); } }, () => { }); } root.NH_MUSIC = null;
+      if (!this.ok || !this.mp3) return; const M = this.mp3; this.mp3 = null; for (const k in M) { this.ctx.decodeAudioData(bytes(M[k].mp3), x => { this.track[k] = { b: x, loop: M[k].loop }; if (this.want === k) { this.want = null; this.music(k); } }, () => { }); }
     }
     prep() { return Object.keys(S).map(k => () => { this.raw[k] = S[k](44100, G.rng(k.length * 77 + k.charCodeAt(0))); }); }
     /* Browsers only allow sound after a tap or key press, so this runs from the first one */
