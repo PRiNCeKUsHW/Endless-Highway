@@ -15,6 +15,11 @@
   G.gunCost = (g, level) => Math.round((300 + g.price * .22) * Math.pow(1.65, level) / 10) * 10;
   const ROW = 170, MINE = { r: 6.5, hurt: .34 };
 
+  /* Where along a step (0..1) a bullet enters a vehicle's outline, or null */
+  function cross(s, ds, d, dd, o) {
+    let a = 0, b = 1; for (const [p, v, c, h] of [[s, ds, o.s, o.hl], [d, dd, o.d, o.hw + .12]]) { if (Math.abs(v) < 1e-6) { if (Math.abs(p - c) > h) return null; continue; } let t0 = (c - h - p) / v, t1 = (c + h - p) / v; if (t0 > t1) [t0, t1] = [t1, t0]; a = Math.max(a, t0); b = Math.min(b, t1); if (a > b) return null; } return a;
+  }
+
   class Combat {
     constructor(seed, owned) {
       this.r = G.rng(seed || 1); this.owned = owned || { mg: 0 }; this.shots = []; this.mines = []; this.fuses = []; this.events = []; this.ammo = {}; this.heat = 0; this.hot = false; this.wait = 0; this.target = null; this.row = 0;
@@ -32,7 +37,9 @@
     aim(car, T) {
       let best = null, bs = 1e9; const g = this.gun, slope = Math.tan(clamp(car.psi, -.4, .4));
       const look = (o, near, far, wide) => { const ds = o.s - car.s, dd = Math.abs(o.d - car.d - slope * ds); if (ds < near || ds > far || dd > wide + ds * .045) return; const sc = ds + dd * 7; if (sc < bs) { bs = sc; best = o; } };
-      for (const o of T.list) if (o.on && o.dir > 0 && !o.dead) look(o, car.hl + o.hl - .5, g.range, 1.3);
+      // The gun swings round to a red car anywhere near you, and prefers it to other targets
+      for (const o of T.list) if (o.on && o.foe && !o.dead) { const ds = o.s - car.s, q = Math.hypot(ds, o.d - car.d); if (ds > -26 && ds < g.range && q * .5 < bs) { bs = q * .5; best = o; } }
+      for (const o of T.list) if (o.on && !o.foe && o.dir > 0 && !o.dead) look(o, car.hl + o.hl - .5, g.range, 1.3);
       for (const m of this.mines) look(m, 16, Math.min(110, g.range), .3);
       return best;
     }
@@ -40,9 +47,9 @@
       const g = this.gun, o = this.target, n = g.pellets || 1, v = car.vx + g.speed, s0 = car.s + .2, h0 = 1.45 + (car.air || 0), r = this.r;
       if (g.heat) { this.heat += g.heat; if (this.heat >= 1) { this.hot = true; this.events.push({ type: 'hot' }); } } else this.ammo[g.id]--;
       for (let i = 0; i < n; i++) {
-        let vd = Math.tan(clamp(car.psi, -.4, .4)) * g.speed, vh = -1.1 * g.speed / g.range;
-        if (o) { const t = Math.max(.04, (o.s - s0) / Math.max(20, v - (o.v || 0))); vd = (o.d - car.d) / t; vh = ((o.H ? o.H * .5 + (o.hop || 0) : .15) - h0) / t; }
-        this.shots.push({ s: s0, d: car.d, h: h0, vs: v, vd: vd + (r() - .5) * 2 * g.spread * v, vh: vh + (r() - .5) * g.spread * v, gun: g, dmg: this.damage(g), left: g.range + 20, o: g.blast ? o : null, uid: o && o.uid, own: car.vx });
+        let vs = v, vd = Math.tan(clamp(car.psi, -.4, .4)) * g.speed, vh = -1.1 * g.speed / g.range;
+        if (o) { const X = o.s - s0, Y = o.d - car.d, U = (o.v || 0) - car.vx, W = o.fvd || 0; let t = Math.hypot(X, Y) / g.speed; for (let j = 0; j < 3; j++) t = Math.max(.01, Math.hypot(X + U * t, Y + W * t) / g.speed); vs = car.vx + (X + U * t) / t; vd = (Y + W * t) / t; vh = ((o.H ? o.H * .5 + (o.hop || 0) : .15) - h0) / t; }
+        this.shots.push({ s: s0, d: car.d, h: h0, vs, vd: vd + (r() - .5) * 2 * g.spread * v, vh: vh + (r() - .5) * g.spread * v, gun: g, dmg: this.damage(g), left: g.range + 20, home: !!g.blast && (!o || o.s - car.s > 12), o: g.blast ? o : null, uid: o && o.uid, own: car.vx });
       }
       this.events.push({ type: 'shot', gun: g });
     }
@@ -64,17 +71,17 @@
     fly(dt, car, T) {
       for (let i = this.shots.length - 1; i >= 0; i--) {
         const b = this.shots[i], g = b.gun;
-        if (g.blast) {   // rockets speed up and steer
+        if (b.home) {   // rockets speed up and steer
           b.vs = Math.min(b.own + 150, b.vs + 130 * dt); const o = b.o; if (o && (o.uid !== b.uid || o.on === false || o.dead)) b.o = null;
           if (b.o) { const t = Math.max(.05, (o.s - b.s) / Math.max(15, b.vs - (o.v || 0))); b.vd = G.damp(b.vd, (o.d - b.d) / t, 9, dt); b.vh = G.damp(b.vh, ((o.H ? o.H * .45 : .15) - b.h) / t, 9, dt); } else { b.vd *= Math.exp(-3 * dt); b.vh = G.damp(b.vh, (.7 - b.h) * 2, 5, dt); }
         }
-        const s0 = b.s, ds = b.vs * dt; b.s += ds; b.d += b.vd * dt; b.h = Math.max(.12, b.h + b.vh * dt); b.left -= ds - b.own * dt;
+        const s0 = b.s, d0 = b.d, ds = b.vs * dt; b.s += ds; b.d += b.vd * dt; b.h = Math.max(.12, b.h + b.vh * dt); b.left -= Math.hypot(ds - b.own * dt, b.vd * dt);
         let hit = null, at = 1e9;
-        for (const o of T.list) { if (!o.on || o.dir < 0 && o.d < .5 || (o.hop || 0) > 1.6) continue; const lo = o.s - o.hl; if (lo > b.s || o.s + o.hl < s0) continue; const k = Math.max(0, lo - s0) / ds, d = b.d - b.vd * dt * (1 - k); if (Math.abs(d - o.d) < o.hw + .12 && lo < at) { at = lo; hit = o; } }
-        for (let j = 0; j < this.mines.length; j++) { const m = this.mines[j]; if (m.s >= s0 - 1 && m.s <= b.s && Math.abs(m.d - b.d) < .9 && b.h < 1 && m.s < at) { at = m.s; hit = m; } }
+        for (const o of T.list) { if (!o.on || o.dir < 0 && o.d < .5 || (o.hop || 0) > 1.6) continue; const k = cross(s0, ds, d0, b.d - d0, o); if (k !== null && k < at) { at = k; hit = o; } }
+        for (let j = 0; j < this.mines.length; j++) { const m = this.mines[j]; if (m.s >= s0 - 1 && m.s <= b.s && Math.abs(m.d - b.d) < .9 && b.h < 1) { const k = Math.max(0, m.s - s0) / Math.max(ds, .01); if (k < at) { at = k; hit = m; } } }
         const wall = b.d < G.ROAD.rail || b.d > -G.ROAD.median;
         if (!hit && !wall && b.left > 0) continue;
-        this.shots.splice(i, 1); const s = hit ? clamp(at, s0, b.s) : b.s, d = clamp(b.d, G.ROAD.rail, -G.ROAD.median);
+        this.shots.splice(i, 1); const s = hit ? s0 + ds * sat(at) : b.s, d = clamp(b.d, G.ROAD.rail, -G.ROAD.median);
         if (hit && hit.row !== undefined) { this.mines.splice(this.mines.indexOf(hit), 1); this.events.push({ type: 'mine', m: hit }); this.boom(hit.s, hit.d, MINE.r, 130, T, car); continue; }
         if (hit) { this.events.push({ type: 'hit', s, d, h: b.h, o: hit, gun: g }); if (!hit.dead) { hit.v = Math.max(8, hit.v - g.push * 1500 / Math.max(1500, hit.m)); hit.hp -= b.dmg; } }
         if (g.blast && (hit || b.left > 0)) this.boom(s, d, g.blast, b.dmg * .8, T, car, hit);
@@ -87,7 +94,8 @@
       for (const o of T.list) {
         if (!o.on || o === skip) continue; const x = o.d - d, y = o.s - s, q = Math.hypot(Math.max(0, Math.abs(x) - o.hw), Math.max(0, Math.abs(y) - o.hl)); if (q > r) continue;
         const f = 1 - q / r, m = Math.max(o.m, 700); if (!o.dead) { o.hp -= dmg * f; if (o.hp <= 0) { this.fuses.push({ o, uid: o.uid, t: .08 + this.r() * .16 }); o.hp = .01; } }
-        if (f > .35 && m < 9000) { T.knock(o); const l = Math.hypot(x, y) || 1, p = f * 6200 / m; o.vd += x / l * p * 1.4; o.vs += y / l * p; o.w += (this.r() - .5) * p * .8; if (f > .6) G.launch(o, Math.min(4.5, p), 0); }
+        if (o.foe && !o.dead) { if (f > .3) { o.fvd = clamp((o.fvd || 0) + Math.sign(x || 1) * f * 6, -8, 8); o.dazed = .5; o.v *= 1 - f * .2; } }   // red cars are thrown off line but drive on
+        else if (f > .35 && m < 9000) { T.knock(o); const l = Math.hypot(x, y) || 1, p = f * 6200 / m; o.vd += x / l * p * 1.4; o.vs += y / l * p; o.w += (this.r() - .5) * p * .8; if (f > .6) G.launch(o, Math.min(4.5, p), 0); }
       }
       if (car && car.alive) { const q = Math.hypot(Math.max(0, Math.abs(car.d - d) - car.hw), Math.max(0, Math.abs(car.s - s) - car.hl)); if (q < r * .6) this.hurt(car, .07 * (1 - q / (r * .6)), { s, d }, 1.2); }
     }

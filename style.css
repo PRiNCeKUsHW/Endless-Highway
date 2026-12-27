@@ -189,6 +189,18 @@ input[type=range] { width: 100%; accent-color: var(--yellow); height: 28px; touc
 .aim i { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); width: max(100%, 40px); height: 6px; border-radius: 3px; background: rgba(8, 10, 11, .7); overflow: hidden; }
 .aim b { display: block; height: 100%; background: #6fdc7d; } .aim b.low { background: var(--red); }
 
+/* Red cars: health over each one, and which side the danger is on */
+.foe { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; font-weight: 700; font-size: 13px; line-height: 1; color: #ffb3a6; }
+.foe i { width: 66px; height: 8px; border-radius: 4px; background: rgba(8, 10, 11, .75); overflow: hidden; border: 1px solid rgba(255, 255, 255, .55); }
+.foe b { display: block; height: 100%; background: var(--red); }
+.threat { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.threat b { position: absolute; top: 34%; padding: 9px 14px 5px; border-radius: 8px; background: var(--red); color: #fff; font-size: 20px; text-shadow: none; }
+.threat.on { opacity: 1; animation: danger .3s infinite alternate; }
+.threat.l { background: linear-gradient(90deg, rgba(226, 47, 30, .75), transparent 20%); } .threat.l b { left: var(--pad); } .threat.l b::before { content: "\25C0\00a0"; }
+.threat.r { background: linear-gradient(-90deg, rgba(226, 47, 30, .75), transparent 20%); } .threat.r b { right: var(--padr); } .threat.r b::after { content: "\00a0\25B6"; }
+.threat.a { background: linear-gradient(180deg, rgba(226, 47, 30, .65), transparent 18%); } .threat.a b { left: 50%; top: 13%; transform: translateX(-50%); }
+@keyframes danger { from { opacity: .45; } }
+
 /* Touch controls */
 body { --w: min(88px, calc((100vw - 68px) / 4)); }
 .pad { position: absolute; bottom: calc(var(--padb) + 8px); width: var(--w); height: 86px; border-radius: 18px; background: rgba(12, 14, 15, .46); border: 2px solid rgba(243, 246, 242, .4); font-weight: 700; font-size: 18px; display: grid; place-items: center; touch-action: none; }
@@ -198,6 +210,7 @@ body { --w: min(88px, calc((100vw - 68px) / 4)); }
 .r1 { right: var(--padr); height: 112px; } .r2 { right: calc(var(--padr) + var(--w) + 8px); }
 .r3 { right: var(--padr); bottom: calc(var(--padb) + 132px); height: 62px; border-color: var(--nos); color: var(--nos); }
 .r4 { right: calc(var(--padr) + var(--w) + 8px); bottom: calc(var(--padb) + 104px); height: 90px; border-color: #ff8a78; color: #ffb3a6; }
+@media (orientation: portrait) { .threat.a b { top: 31%; } }
 body.touch .gun { bottom: calc(var(--padb) + 104px); width: calc(var(--w) * 2 + 8px); font-size: 15px; }
 body.touch .gauge { right: auto; left: 50%; bottom: auto; top: calc(var(--padt) - 4px); transform: translateX(-50%) scale(.62); transform-origin: 50% 0; }
 body.touch .combo { top: auto; bottom: 46%; left: calc(var(--pad) + 4px); transform: none; font-size: 40px; } body.touch .toasts { top: 40%; } body.touch .toast { font-size: 19px; } body.touch .banner { top: calc(var(--padt) + 138px); font-size: 18px; padding: 12px 20px 8px; }

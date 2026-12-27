@@ -31,7 +31,7 @@
       const v0 = r.range(T.v[0], T.v[1]) / 3.6 * [1.10, 1.0, 0.9][lane];
       Object.assign(o, { on: true, type, dir, lane, s, d, dFrom: d, dTo: d, lc: 0, blink: 0, lamp: 0, wait: 0, think: r() * 1.5, v: v0, v0, a: 0, psi: 0, hl, hw: T.W / 2, H: T.H, m: T.m,
         brake: 0, spin: r() * 6, hit: false, vs: 0, vd: 0, w: 0, hitT: 0, passed: s < (this.ps || 0), color: r(), near: 99, wob: r() * 9, uid: (this.uid = (this.uid || 0) + 1), honk: 0,
-        hp: T.hp, hp0: T.hp, dead: false, hop: 0, hopV: 0, roll: 0, rollV: 0 });
+        hp: T.hp, hp0: T.hp, dead: false, foe: null, hop: 0, hopV: 0, roll: 0, rollV: 0 });
       return o;
     }
     fill(ps, dens) { this.ps = ps; for (let i = 0; i < 40; i++) this.balance(ps, dens, true); }
@@ -48,6 +48,7 @@
         if (!o.on) continue;
         if (o.s < ps - 190 || o.s > ps + 760) { o.on = false; continue; }
         if (o.hit) { this.slide(o, dt); this.lamps(o); continue; }
+        if (o.foe) continue;   // driven by rivals.js
         // Follow the vehicle ahead (intelligent driver model)
         let gap = 1e3, lv = 0, lead = null;
         const see = q => {
@@ -133,7 +134,7 @@
     carCar() {
       const L = this.list;
       for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.on || !a.hit) continue;
-        for (const b of L) { if (!b.on || b === a || b.dir !== a.dir || (b.hit && b.id < a.id) || Math.abs(a.hop - b.hop) > 1.3) continue;
+        for (const b of L) { if (!b.on || b === a || b.dir !== a.dir || (b.hit && b.id < a.id) || Math.abs(a.hop - b.hop) > 1.3 || (b.foe && !b.hit)) continue;
           const c = G.obb(a, b); if (c) { if (!b.hit) this.knock(b); G.bounce(a, b, c, 0.25); this.events.push({ type: 'pile', o: b }); } } }
     }
     knock(o) { if (o.hit) return; o.hit = true; o.hitT = 0; o.vs = o.v * o.dir; o.vd = 0; o.w = 0; if (o.dir < 0) { o.psi += Math.PI; } o.lc = 0; }
@@ -187,6 +188,7 @@
     for (const o of traffic.list) {
       if (!o.on || Math.abs(o.s - car.s) > o.hl + car.hl + 1 || o.dir < 0 || Math.abs(o.hop - (car.air || 0)) > 1.2) continue;
       const k = G.obb(body, o); if (!k) continue;
+      if (o.foe && !o.hit) { G.asBody(o, () => { const vn = G.bounce(body, o, k, 0.3); if (vn > 0.4) hit(vn, k, o, false); }); o.touched = changed = true; continue; }
       const first = !o.hit; traffic.knock(o);
       const vn = G.bounce(body, o, k, 0.18); changed = true;
       if (vn > 13 && o.m < 3000 && !o.hop) G.launch(o, Math.min(5.5, 1.6 + (vn - 13) * 0.2), vn > 24 ? Math.sign(o.d - body.d) || 1 : 0);   // a very hard hit lifts light cars, or turns them over

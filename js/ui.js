@@ -32,10 +32,17 @@
       const e = $('aim'), c = this.cache; if (!a) { if (c.aim !== 0) { c.aim = 0; e.hidden = true; } return; } if (c.aim !== 1) { c.aim = 1; e.hidden = false; }
       e.style.transform = `translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px)`; e.style.width = a.w.toFixed(0) + 'px'; e.style.height = a.h.toFixed(0) + 'px'; const h = Math.round(a.hp * 100); if (c.ahp !== h) { c.ahp = h; $('aim-hp').style.width = h + '%'; $('aim-hp').parentElement.hidden = h < 0; $('aim-hp').classList.toggle('low', h < 35); }
     }
+    /* Health bars over the red cars. list: [{x, y, hp, w}] in pixels */
+    foes(list) {
+      const box = $('foes'), c = this.cache; if (!list.length && !c.foes) return; c.foes = list.length; while (box.children.length < list.length) { const e = el('div', 'foe'), i = el('i'); i.append(el('b')); e.append(el('span'), i); box.append(e); }
+      [...box.children].forEach((e, i) => { const f = list[i]; e.hidden = !f; if (!f) return; e.style.transform = `translate(${f.x.toFixed(1)}px,${f.y.toFixed(1)}px) translate(-50%,-100%)`; if (e.firstChild.textContent !== f.name) e.firstChild.textContent = f.name; const w = Math.round(f.hp * 100) + '%', b = e.lastChild.firstChild; if (b.style.width !== w) b.style.width = w; });
+    }
+    /* side: -1 left, 1 right, 0 ahead, null none */
+    threat(side) { const k = side === null ? '' : side < 0 ? 'l' : side > 0 ? 'r' : 'a'; if (this.cache.thr === k) return; this.cache.thr = k; $('threat').className = 'threat ' + (k ? 'on ' + k : ''); }
     toast(t, c) { const b = $('toasts'), e = el('div', 'toast ' + (c || ''), t); while (b.children.length > 2) b.firstChild.remove(); b.append(e); setTimeout(() => e.remove(), 1250); }
     banner(t) { const b = $('banner'); b.textContent = t; b.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => b.classList.remove('on'), 2300); }
-    clearHud() { this.cache = {}; $('toasts').textContent = ''; $('banner').classList.remove('on'); $('combo').classList.remove('on'); }
-    over(r) { $('o-tag').textContent = r.record ? 'New best score' : ''; $('o-title').textContent = r.title; $('o-score').textContent = num(r.score); const l = $('o-list'); l.textContent = ''; const mi = G.save.settings.units === 'mi', k = mi ? .621371 : 1; for (const [a, b] of [['Distance', (r.dist / 1000 * k).toFixed(2) + (mi ? ' mi' : ' km')], ['Top speed', Math.round(r.top * k) + (mi ? ' mph' : ' km/h')], ['Destroyed', num(r.kills)], ['Close passes', num(r.near)], ['Best combo', '×' + r.combo], ['Coins earned', '+' + num(r.coins)], ['Best score', num(G.save.best)]]) l.append(el('dt', '', a), el('dd', '', b)); this.show('s-over'); }
+    clearHud() { this.cache = {}; $('toasts').textContent = ''; $('banner').classList.remove('on'); $('foes').textContent = ''; $('threat').className = 'threat'; $('aim').hidden = true; $('combo').classList.remove('on'); }
+    over(r) { $('o-tag').textContent = r.record ? 'New best score' : ''; $('o-title').textContent = r.title; $('o-score').textContent = num(r.score); const l = $('o-list'); l.textContent = ''; const mi = G.save.settings.units === 'mi', k = mi ? .621371 : 1; for (const [a, b] of [['Distance', (r.dist / 1000 * k).toFixed(2) + (mi ? ' mi' : ' km')], ['Top speed', Math.round(r.top * k) + (mi ? ' mph' : ' km/h')], ['Destroyed', num(r.kills) + (r.foes ? ' (' + r.foes + ' enemy)' : '')], ['Close passes', num(r.near)], ['Best combo', '×' + r.combo], ['Coins earned', '+' + num(r.coins)], ['Best score', num(G.save.best)]]) l.append(el('dt', '', a), el('dd', '', b)); this.show('s-over'); }
 
     /* ---------- garage ---------- */
     garage(id) { this.showcase = id; this.show('s-garage'); this.drawGarage(''); }
