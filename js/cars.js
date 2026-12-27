@@ -394,15 +394,15 @@
       for (const k in this.sets) { const s = this.sets[k]; s.nh = s.nl = 0; } const night = G.U.uLamp.value, pt = {}, at = {}; let ng = 0, np = 0, ns = 0, nt = 0; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
       for (const o of list) {
         if (!o.on) continue; path.at(o.s, at); path.point(o.s, o.d, 0, pt); const x = pt.x - org.x, y = pt.y - org.y + (o.hop || 0), z = pt.z - org.z, s = this.sets[o.type], dist = Math.hypot(x - cx, z - cz), hi = s.one || dist < 62, back = o.dir < 0 && !o.hit ? Math.PI : 0, th = at.th + o.psi + back;
-        _e.set(Math.atan(at.g) * (back ? -1 : 1), -th, o.dir > 0 && o.type === 'bike' ? -o.psi * 4 : 0, 'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x, y, z), _q, _s1); const i = hi ? s.nh++ : s.nl++, set = hi ? s.hi : s.lo; if (i >= 26) { if (hi) s.nh--; else s.nl--; continue; }
-        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length]; _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P);
+        _e.set(Math.atan(at.g) * (back ? -1 : 1), -th, o.dir > 0 && o.type === 'bike' ? -o.psi * 4 : 0, 'YXZ'); _q.setFromEuler(_e); _p.set(x, y, z); if (o.roll) { _q.multiply(_qr.setFromAxisAngle(_ax, -o.roll)); _p.y += o.H / 2; _p.sub(_s.set(0, o.H / 2, 0).applyQuaternion(_q)); } _m.compose(_p, _q, _s1); const i = hi ? s.nh++ : s.nl++, set = hi ? s.hi : s.lo; if (i >= 26) { if (hi) s.nh--; else s.nl--; continue; }
+        const tun = path.tunnelAt(o.s), P = PAL[Math.floor(o.color * PAL.length) % PAL.length]; _c.set(o.type === 'truck' ? TRK[Math.floor(o.color * 5)] : o.type === 'bus' ? BUS[Math.floor(o.color * 4)] : P); if (o.dead) _c.setRGB(.012, .011, .011);   // burnt out
         for (const m of set) { m.setMatrixAt(i, _m); m.setColorAt(i, _c); m.userData.s.setXYZW(i, o.spin % 6.28318, o.brake, o.lamp, tun); }
         if (o.lamp && nt < 95 && dist < 180) {
           const front = (cx - x) * Math.sin(th) - (cz - z) * Math.cos(th) > 0, [a, b, c, d] = TURN[o.type][front ? 1 : 0], k = .45 / Math.max(dist, 1), sz = (.62 + dist * .021) * (1 + .5 * night) * sat((180 - dist) / 50);   // drawn a little nearer, clear of the bodywork; grows with distance so it can be seen from far behind
           _mt.copy(_m); for (const sd of o.lamp === 2 ? [-1, 1] : [o.lamp]) { _p.set(sd * (a + b) / 2, (c + d) / 2, front ? -o.hl : o.hl).applyMatrix4(_mt); _p.lerp(cam.position, k); _m.compose(_p, cam.quaternion, _s.set(sz, sz, sz)); this.turn.setMatrixAt(nt, _m); this.turn.setColorAt(nt++, _c.setRGB(5, 1.05, .05).multiplyScalar(1 / expo)); }
         }
-        if (dist < 220 && ns < 46) { _m.compose(_p.set(x, y + .02, z), _q, _s.set(o.hw * 3.1, 1, o.hl * 2.45)); this.shade.setMatrixAt(ns++, _m); }
-        const lit = Math.max(night, tun); if (lit > .05 && ng < 196) {
+        if (dist < 220 && ns < 46) { _m.compose(_p.set(x, y + .02 - (o.hop || 0), z), _q.setFromEuler(_e), _s.set(o.hw * 3.1, 1, o.hl * 2.45)); this.shade.setMatrixAt(ns++, _m); }
+        const lit = Math.max(night, tun); if (lit > .05 && !o.dead && ng < 196) {
           const T0 = G.TYPES[o.type], fx = Math.sin(th), fz = -Math.cos(th), rx = Math.cos(th), rz = Math.sin(th), front = (cx - x) * fx + (cz - z) * fz > 0, off = (front ? 1 : -1) * (o.hl + .06), hy = o.type === 'truck' ? .97 : o.type === 'bus' ? (front ? .86 : 1.15) : o.type === 'van' ? .85 : o.type === 'suv' ? .82 : .68, hx = o.type === 'bike' ? 0 : T0.W * .38;
           for (const sd of o.type === 'bike' ? [0] : [-1, 1]) { const sz = (front ? .75 : .42 + o.brake * .5) * (1 + dist * .013); _m.compose(_p.set(x + fx * off + rx * hx * sd, y + hy, z + fz * off + rz * hx * sd), cam.quaternion, _s.set(sz, sz, sz)); this.glow.setMatrixAt(ng, _m); if (front) _c.setRGB(1, .93, .82).multiplyScalar(lit * 1.5); else _c.setRGB(1, .05, .02).multiplyScalar(lit * (.65 + o.brake * 2.2)); this.glow.setColorAt(ng++, _c); }
           if (np < 98 && dist < 260) { const f = o.hl + 8.5; _q.setFromEuler(_e); _m.compose(_p.set(x + fx * f, y + .035 + at.g * f * 0, z + fz * f), _q, _s.set(6.5, 1, 19)); this.pool.setMatrixAt(np, _m); _c.setRGB(.34, .30, .24).multiplyScalar(lit); this.pool.setColorAt(np++, _c); _m.compose(_p.set(x - fx * (o.hl + 1.6), y + .035, z - fz * (o.hl + 1.6)), _q, _s.set(4, 1, 4.5)); this.pool.setMatrixAt(np, _m); _c.setRGB(.17, .008, .003).multiplyScalar(lit * (1 + o.brake * 3)); this.pool.setColorAt(np++, _c); }
@@ -415,7 +415,7 @@
     get meshes() { const a = []; for (const k in this.sets) a.push(...this.sets[k].hi, ...(this.sets[k].one ? [] : this.sets[k].lo)); return a; }
   }
   const PAL = ['#e9ebec', '#e9ebec', '#b9bec3', '#8b9197', '#3b4046', '#121417', '#8f1318', '#17386e', '#c8ccd0', '#5a6b4e', '#a8842c', '#6b1f2a', '#2b5f86', '#d9d4c8'], TRK = ['#c8541c', '#1f5fa8', '#b8961f', '#8a1c1c', '#23704a'], BUS = ['#e6e8ea', '#2f6fb0', '#c43a2a', '#e0b030'];
-  const _e = new T.Euler(), _q = new T.Quaternion(), _m = new T.Matrix4(), _mt = new T.Matrix4(), _p = new T.Vector3(), _s = new T.Vector3(), _s1 = new T.Vector3(1, 1, 1), _c = new T.Color();
+  const _e = new T.Euler(), _q = new T.Quaternion(), _qr = new T.Quaternion(), _ax = new T.Vector3(0, 0, 1), _m = new T.Matrix4(), _mt = new T.Matrix4(), _p = new T.Vector3(), _s = new T.Vector3(), _s1 = new T.Vector3(1, 1, 1), _c = new T.Color();
   G.PAINTS = ['#d3202a', '#e88a12', '#f2c200', '#1f7a43', '#1f4a37', '#0d3f8f', '#2aa0d8', '#5b2a86', '#e9ebec', '#9aa1a8', '#3b4046', '#15181d'];
   G.Car = Car; G.Fleet = Fleet; G.SHAPES = SHAPES; void clamp;
 })(window);

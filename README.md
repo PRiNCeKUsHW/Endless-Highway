@@ -1,6 +1,6 @@
 # NH∞ Endless Highway
 
-An endless 3D highway racer that runs in the browser. Weave through traffic, earn nitro by passing close, and keep the car in one piece for as long as you can.
+An endless 3D highway racer that runs in the browser. Weave through traffic, blast what is in your way with roof guns, dodge the red bombs, earn nitro by passing close, and keep the car in one piece for as long as you can.
 
 It is plain HTML, CSS and JavaScript with Three.js. There is no build step, no server and no account. Every file the game needs is in this repository, so it works offline too.
 
@@ -39,7 +39,7 @@ Good to know:
 - To use another repository, upload everything here and keep the folders as they are. `index.html` has to be at the top level.
 - All paths are relative, so the game also works from a subfolder and on any other static host.
 - Keep the empty `.nojekyll` file. It tells GitHub to publish the files exactly as they are.
-- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=3` becomes `?v=4`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
+- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=4` becomes `?v=5`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
 
 ## Controls
 
@@ -49,18 +49,22 @@ Good to know:
 | Brake | S or Down | Left trigger | Brake |
 | Steer | A and D, or Left and Right | Left stick | Arrow buttons |
 | Nitro | Space | A | Nitro |
+| Fire | F, J or left click | Right bumper | Fire |
+| Change gun | Q or E, or 1 to 4 | X or left bumper | Tap the gun's name |
 | Handbrake, to slide | Shift | B | |
 | Change camera | C | Y | Camera button |
 | Pause | Esc | Start | Pause button |
 | Full screen | F11, or the button beside the camera button | | Button beside the camera button |
 | Sound on or off | M | | Settings |
 
-The game pauses by itself when you switch tabs. On a phone you can slide your thumb from one button to the next without lifting it, and Nitro also keeps the car accelerating. If a phone does not show the full screen button (iPhones do not allow it), use **Share**, then **Add to Home Screen**, and start the game from there.
+The game pauses by itself when you switch tabs. On a phone you can slide your thumb from one button to the next without lifting it, and Nitro and Fire also keep the car accelerating. If a phone does not show the full screen button (iPhones do not allow it), use **Share**, then **Add to Home Screen**, and start the game from there.
 
 ## How it works
 
-- **Score** comes from distance, speed, overtakes, slides and, most of all, close passes. Passes in quick succession build a multiplier up to 20.
+- **Score** comes from distance, speed, overtakes, slides and, most of all, close passes and destroyed vehicles. Doing several in quick succession builds a multiplier up to 20.
 - **Nitro** fills up when you pass close to traffic. Blue canisters on the road refill it.
+- **Guns** aim by themselves at what is ahead of your bonnet; brackets show the target and its health. **Auto fire** in the settings pulls the trigger for you. Green ammo boxes on the road refill the guns that can run out.
+- **Red bombs** lie on the road from 750 m on. A red sign and a red stripe show the lane from far away, and one lane is always free. Change lane, or shoot the bomb.
 - **Coins** lie on the road, and every run also pays out a share of its score. Spend them in the garage.
 - **Damage** adds up with every hit and shows on the car. Green crosses on the road repair some of it. The run ends when the body is gone.
 - **Stages** go up every 1.5 km, and traffic gets denser the further you go.
@@ -80,6 +84,17 @@ Traffic keeps left, as in India. Cars, vans, buses, trucks and motorcycles keep 
 | Zenith W16 | Hypercar | 1,502 hp | 412 km/h | All | 36,000 |
 
 Each car has five upgrades with five levels: engine, tyres, brakes, nitro and body.
+
+### Guns
+
+| Gun | Good for | Ammo | Price |
+| --- | --- | --- | --- |
+| Machine gun | Everything. Overheats if you hold the trigger too long | No limit | Yours from the start |
+| Scatter gun | Close range | 30 | 1,200 |
+| Cannon | Long range and big vehicles | 32 | 3,500 |
+| Rockets | Home in, and blow up what is nearby too | 8 | 8,000 |
+
+You carry every gun you own. Each has five levels of extra damage, bought under **Guns** in the garage.
 
 ![The garage](assets/screens/garage.jpg)
 
@@ -103,25 +118,28 @@ js/core.js            helpers and saved progress (localStorage)
 js/path.js            the endless road, hills, towns, tunnels, bridges
 js/physics.js         car data, tyres, engine, gearbox, suspension
 js/traffic.js         traffic drivers and collisions
+js/combat.js          guns, bombs and explosions: the rules
 js/shaders.js         sky, fog and lighting shared by every material
 js/textures.js        textures, drawn by code while the game loads
 js/world.js           land, road, trees, buildings, water
 js/cars.js            car bodies, paint, damage, traffic models
-js/effects.js         smoke, sparks, rain, skid marks, pickups
+js/arms.js            guns, bullets and bombs: how they look
+js/effects.js         fire, smoke, sparks, rain, skid marks, pickups
 js/render.js          reflections, bloom, motion blur, adaptive quality
-js/audio.js           engine, tyres, wind, rain and crash sounds
+js/audio.js           engine, tyres, wind, rain, gun and crash sounds
 js/ui.js              menus, garage and HUD logic
 assets/lib/           Three.js
 assets/fonts/         Overpass
 assets/music.js       the two music loops
 assets/screens/       the pictures on this page
-tests/                checks for physics, road, traffic and automatic quality
+tests/                checks for physics, road, traffic, guns and automatic quality
 tools/                the music composer, only needed to change the music
 ```
 
 ### Changing things
 
 - **Cars:** names, prices and performance are in `G.CARS` in `js/physics.js`. Body shapes are in `SHAPES` in `js/cars.js`.
+- **Guns:** prices, damage and range are in `G.GUNS` in `js/combat.js`. How much each vehicle takes is `hp` in `js/traffic.js`.
 - **Weather:** see `WEATHER` at the top of `game.js`.
 - **Music:** open `tools/compose-music.html` in a browser.
 - **Tests:** run `node --test "tests/*.test.js"` with Node 20 or newer. The game itself does not need Node.

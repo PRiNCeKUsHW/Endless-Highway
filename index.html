@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <canvas id="view" aria-label="Game view"></canvas>
@@ -28,6 +28,8 @@
       <button class="icon" id="b-cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4z"/></svg></button>
       <button class="icon" id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
     </div>
+    <div id="aim" class="aim" hidden><i><b id="aim-hp"></b></i></div>
+    <button class="gun" id="b-gun" aria-label="Change gun"><span id="w-name">Machine gun</span><em id="w-ammo">∞</em><i><u id="w-bar"></u></i></button>
     <div id="combo" class="combo"></div>
     <div id="toasts" class="toasts"></div>
     <div id="banner" class="banner"></div>
@@ -53,6 +55,7 @@
     <button class="pad l1" data-k="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15.500 4 6 12l9.500 8z"/></svg></button>
     <button class="pad l2" data-k="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M8.500 4 18 12l-9.500 8z"/></svg></button>
     <button class="pad r3" data-k="nitro" aria-label="Nitro">Nitro</button>
+    <button class="pad r4" data-k="fire" aria-label="Fire">Fire</button>
     <button class="pad r2" data-k="brake" aria-label="Brake">Brake</button>
     <button class="pad r1" data-k="gas" aria-label="Accelerate">Go</button>
   </div>
@@ -73,7 +76,7 @@
       <button id="m-set"><svg viewBox="0 0 24 24"><path d="M20 9l-8-7v5H8a6 6 0 0 0-6 6v9h6v-8a2 2 0 0 1 2-2h2v5z"/></svg><span>Settings</span><em id="m-q"></em></button>
     </nav>
     <button class="icon full" id="m-full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="in" d="M4 4h6v2.500H6.500V10H4zM14 4h6v6h-2.500V6.500H14zM4 14h2.500v3.500H10V20H4zM17.500 14H20v6h-6v-2.500h3.500z"/><path class="out" d="M7.500 4H10v6H4V7.500h3.500zM14 4h2.500v3.500H20V10h-6zM4 14h6v6H7.500v-3.500H4zM14 14h6v2.500h-3.500V20H14z"/></svg></button>
-    <p class="hint" id="m-hint">Arrows or WASD to drive. Space for nitro. Shift to slide.</p>
+    <p class="hint" id="m-hint">Arrows or WASD to drive. F or click to fire, Q to change gun. Space for nitro. Shift to slide.</p>
   </section>
 
   <!-- Garage -->
@@ -97,7 +100,7 @@
       <h3>Controls</h3>
       <dl class="keys">
         <dt>W / ↑</dt><dd>Accelerate</dd><dt>S / ↓</dt><dd>Brake</dd><dt>A D / ← →</dt><dd>Steer</dd><dt>Space</dt><dd>Nitro</dd>
-        <dt>Shift</dt><dd>Handbrake slide</dd><dt>C</dt><dd>Change camera</dd><dt>M</dt><dd>Sound on or off</dd><dt>Esc</dt><dd>Pause</dd>
+        <dt>F / Click</dt><dd>Fire</dd><dt>Q / 1–4</dt><dd>Change gun</dd><dt>Shift</dt><dd>Handbrake slide</dd><dt>C</dt><dd>Change camera</dd><dt>M</dt><dd>Sound on or off</dd><dt>Esc</dt><dd>Pause</dd>
       </dl>
       <div class="acts"><button class="sign" id="set-done">Done</button><button class="plain" id="set-full">Full screen</button><button class="plain" id="set-reset">Erase progress</button></div>
     </div>
@@ -145,18 +148,20 @@
   </script>
   <script src="assets/lib/three.min.js"></script>
   <!-- Raise the number after ?v= (here and on style.css) whenever you publish a change, so browsers fetch the new files -->
-  <script src="js/core.js?v=3"></script>
-  <script src="js/path.js?v=3"></script>
-  <script src="js/physics.js?v=3"></script>
-  <script src="js/traffic.js?v=3"></script>
-  <script src="js/shaders.js?v=3"></script>
-  <script src="js/textures.js?v=3"></script>
-  <script src="js/world.js?v=3"></script>
-  <script src="js/render.js?v=3"></script>
-  <script src="js/cars.js?v=3"></script>
-  <script src="js/effects.js?v=3"></script>
-  <script src="js/audio.js?v=3"></script>
-  <script src="js/ui.js?v=3"></script>
-  <script src="game.js?v=3"></script>
+  <script src="js/core.js?v=4"></script>
+  <script src="js/path.js?v=4"></script>
+  <script src="js/physics.js?v=4"></script>
+  <script src="js/traffic.js?v=4"></script>
+  <script src="js/combat.js?v=4"></script>
+  <script src="js/shaders.js?v=4"></script>
+  <script src="js/textures.js?v=4"></script>
+  <script src="js/world.js?v=4"></script>
+  <script src="js/render.js?v=4"></script>
+  <script src="js/cars.js?v=4"></script>
+  <script src="js/effects.js?v=4"></script>
+  <script src="js/arms.js?v=4"></script>
+  <script src="js/audio.js?v=4"></script>
+  <script src="js/ui.js?v=4"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>

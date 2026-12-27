@@ -79,8 +79,8 @@
   /* Progress and settings. Private browsing can block storage, so every access is guarded. */
   const KEY = 'nh-infinity-save-v1';
   const fresh = () => ({
-    coins: 0, best: 0, bestDist: 0, runs: 0, car: 'kestrel', owned: ['kestrel'], paint: {}, upgrades: {},
-    settings: { quality: 'auto', time: 'dynamic', weather: 'dynamic', sound: true, music: 0.55, sfx: 0.8, assist: true, camera: 0, shake: true, units: 'km' }
+    coins: 0, best: 0, bestDist: 0, runs: 0, car: 'kestrel', owned: ['kestrel'], paint: {}, upgrades: {}, guns: { mg: 0 }, gun: 'mg',
+    settings: { quality: 'auto', time: 'dynamic', weather: 'dynamic', sound: true, music: 0.55, sfx: 0.8, assist: true, camera: 0, shake: true, units: 'km', autofire: false }
   });
   G.save = fresh();
   G.loadSave = function () {
@@ -90,6 +90,7 @@
         const base = fresh();
         G.save = Object.assign(base, raw, { settings: Object.assign(base.settings, raw.settings) });
         if (!Array.isArray(G.save.owned) || !G.save.owned.includes('kestrel')) G.save.owned = ['kestrel'];
+        if (!G.save.guns || typeof G.save.guns !== 'object' || G.save.guns.mg === undefined) G.save.guns = Object.assign({ mg: 0 }, G.save.guns);
         for (const k of ['coins', 'best', 'bestDist', 'runs']) if (!isFinite(G.save[k]) || G.save[k] < 0) G.save[k] = 0;
       }
     } catch (e) { G.save = fresh(); }

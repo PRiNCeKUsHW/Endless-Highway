@@ -3,15 +3,15 @@
   'use strict';
   const G = root.G, { clamp, lerp, sat } = G;
 
-  // L, W, H metres; m kg; v = usual km/h range; lanes it likes (0 fast .. 2 slow)
+  // L, W, H metres; m kg; hp: how much gunfire it takes; v = usual km/h range; lanes it likes (0 fast .. 2 slow)
   G.TYPES = {
-    sedan: { L: 4.6, W: 1.82, H: 1.45, m: 1450, v: [82, 122], lanes: [0, 1, 1, 2], w: 30 },
-    hatch: { L: 4.0, W: 1.74, H: 1.52, m: 1150, v: [76, 112], lanes: [0, 1, 2], w: 24 },
-    suv: { L: 4.7, W: 1.9, H: 1.78, m: 1950, v: [80, 120], lanes: [0, 1, 1, 2], w: 20 },
-    van: { L: 5.3, W: 1.98, H: 2.25, m: 2300, v: [72, 98], lanes: [1, 2], w: 10 },
-    bike: { L: 2.1, W: 0.78, H: 1.55, m: 260, v: [80, 125], lanes: [0, 1, 2], w: 9 },
-    truck: { L: 9.6, W: 2.5, H: 3.7, m: 14000, v: [58, 76], lanes: [2, 2, 1], w: 13 },
-    bus: { L: 11.4, W: 2.52, H: 3.2, m: 12500, v: [66, 88], lanes: [2, 1], w: 8 }
+    sedan: { L: 4.6, W: 1.82, H: 1.45, m: 1450, hp: 90, v: [82, 122], lanes: [0, 1, 1, 2], w: 30 },
+    hatch: { L: 4.0, W: 1.74, H: 1.52, m: 1150, hp: 75, v: [76, 112], lanes: [0, 1, 2], w: 24 },
+    suv: { L: 4.7, W: 1.9, H: 1.78, m: 1950, hp: 125, v: [80, 120], lanes: [0, 1, 1, 2], w: 20 },
+    van: { L: 5.3, W: 1.98, H: 2.25, m: 2300, hp: 140, v: [72, 98], lanes: [1, 2], w: 10 },
+    bike: { L: 2.1, W: 0.78, H: 1.55, m: 260, hp: 30, v: [80, 125], lanes: [0, 1, 2], w: 9 },
+    truck: { L: 9.6, W: 2.5, H: 3.7, m: 14000, hp: 420, v: [58, 76], lanes: [2, 2, 1], w: 13 },
+    bus: { L: 11.4, W: 2.52, H: 3.2, m: 12500, hp: 380, v: [66, 88], lanes: [2, 1], w: 8 }
   };
   G.TYPE_IDS = Object.keys(G.TYPES);
   const WT = G.TYPE_IDS.reduce((a, k) => a + G.TYPES[k].w, 0);
@@ -30,7 +30,8 @@
       for (const q of this.list) if (q.on && q.dir === dir && (Math.abs(q.d - d) < 2.4 || Math.abs(q.dTo - d) < 2.4) && Math.abs(q.s - s) < q.hl + hl + 16) return null;
       const v0 = r.range(T.v[0], T.v[1]) / 3.6 * [1.10, 1.0, 0.9][lane];
       Object.assign(o, { on: true, type, dir, lane, s, d, dFrom: d, dTo: d, lc: 0, blink: 0, lamp: 0, wait: 0, think: r() * 1.5, v: v0, v0, a: 0, psi: 0, hl, hw: T.W / 2, H: T.H, m: T.m,
-        brake: 0, spin: r() * 6, hit: false, vs: 0, vd: 0, w: 0, hitT: 0, passed: s < (this.ps || 0), color: r(), near: 99, wob: r() * 9, uid: (this.uid = (this.uid || 0) + 1), honk: 0 });
+        brake: 0, spin: r() * 6, hit: false, vs: 0, vd: 0, w: 0, hitT: 0, passed: s < (this.ps || 0), color: r(), near: 99, wob: r() * 9, uid: (this.uid = (this.uid || 0) + 1), honk: 0,
+        hp: T.hp, hp0: T.hp, dead: false, hop: 0, hopV: 0, roll: 0, rollV: 0 });
       return o;
     }
     fill(ps, dens) { this.ps = ps; for (let i = 0; i < 40; i++) this.balance(ps, dens, true); }
@@ -87,7 +88,7 @@
       this.carCar(dt);
     }
     /* Which indicators are lit at this moment, as the driver would say it: -1 left, 1 right, 2 both, 0 none */
-    lamps(o) { o.lamp = o.blink && (o.hit ? o.hitT : o.lc) * FLASH % 1 < 0.5 ? (o.blink === 2 ? 2 : o.blink * o.dir) : 0; }
+    lamps(o) { o.lamp = o.blink && !o.dead && (o.hit ? o.hitT : o.lc) * FLASH % 1 < 0.5 ? (o.blink === 2 ? 2 : o.blink * o.dir) : 0; }
     /* Free road ahead in another lane, or -1 if there is no room for a car that will move over in "wait" seconds */
     room(o, lane, car, wait) {
       const d = G.ROAD.lanes[lane] * o.dir; let ahead = 200;
@@ -118,21 +119,28 @@
     /* A vehicle that has been hit slides and spins until friction stops it */
     slide(o, dt) {
       o.hitT += dt; const sp = Math.hypot(o.vs, o.vd), mu = o.m > 9000 ? 4.6 : 6.2;
-      const roll = Math.abs(Math.cos(o.psi)), dec = lerp(mu, 1.7, roll * roll) * dt;
+      if (o.hop > 0 || o.hopV > 0) {   // in the air
+        o.hopV -= 9.81 * dt; o.hop += o.hopV * dt; o.roll += o.rollV * dt;
+        if (o.hop <= 0) { const v = -o.hopV; o.hop = o.roll = o.rollV = 0; o.hopV = v > 2.4 ? v * 0.24 : 0; if (v > 1.5) this.events.push({ type: 'land', o, v }); }
+      }
+      const roll = Math.abs(Math.cos(o.psi)), dec = o.hop > 0 ? 0 : lerp(o.dead ? 9 : mu, o.dead ? 6 : 1.7, roll * roll) * dt;
       if (sp > 0.01) { const k = Math.max(0, sp - dec) / sp; o.vs *= k; o.vd *= k; }
       o.vd *= Math.exp(-1.1 * dt); o.w *= Math.exp(-(o.m > 9000 ? 2.6 : 1.5) * dt);
-      o.s += o.vs * dt; o.d += o.vd * dt; o.psi += o.w * dt; o.v = Math.abs(o.vs); o.brake = 1; o.blink = 2; o.spin += o.vs / 0.33 * dt;
+      o.s += o.vs * dt; o.d += o.vd * dt; o.psi += o.w * dt; o.v = Math.abs(o.vs); o.brake = o.dead ? 0 : 1; o.blink = 2; o.spin += o.vs / 0.33 * dt;
       const R = G.ROAD, ext = Math.abs(Math.sin(o.psi)) * o.hl + Math.abs(Math.cos(o.psi)) * o.hw, lo = o.dir > 0 ? R.rail + ext : R.median + ext, hi = o.dir > 0 ? -R.median - ext : -R.rail - ext;
       if (o.d < lo) { o.d = lo; if (o.vd < 0) { o.vd *= -0.35; o.w *= -0.4; } } else if (o.d > hi) { o.d = hi; if (o.vd > 0) { o.vd *= -0.35; o.w *= -0.4; } }
     }
     carCar() {
       const L = this.list;
       for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.on || !a.hit) continue;
-        for (const b of L) { if (!b.on || b === a || b.dir !== a.dir || (b.hit && b.id < a.id)) continue;
+        for (const b of L) { if (!b.on || b === a || b.dir !== a.dir || (b.hit && b.id < a.id) || Math.abs(a.hop - b.hop) > 1.3) continue;
           const c = G.obb(a, b); if (c) { if (!b.hit) this.knock(b); G.bounce(a, b, c, 0.25); this.events.push({ type: 'pile', o: b }); } } }
     }
     knock(o) { if (o.hit) return; o.hit = true; o.hitT = 0; o.vs = o.v * o.dir; o.vd = 0; o.w = 0; if (o.dir < 0) { o.psi += Math.PI; } o.lc = 0; }
   }
+
+  /* Throw a vehicle into the air. turns: full rolls before it lands, signed */
+  G.launch = function (o, up, turns) { if (up <= o.hopV) return; o.hopV = up; const t = (up + Math.sqrt(up * up + 2 * 9.81 * o.hop)) / 9.81; o.rollV = (turns * Math.PI * 2 - o.roll) / t; };
 
   /* Overlap test between two rotated boxes on the road plane. Returns push direction (a to b) and depth. */
   G.obb = function (a, b) {
@@ -177,10 +185,11 @@
     const body = { s: car.s, d: car.d, psi: car.psi, hl: car.hl, hw: car.hw, m: car.t.mass, vs: car.vx * c - car.vy * sn, vd: car.vx * sn + car.vy * c, w: car.r };
     let changed = false;
     for (const o of traffic.list) {
-      if (!o.on || Math.abs(o.s - car.s) > o.hl + car.hl + 1 || o.dir < 0) continue;
+      if (!o.on || Math.abs(o.s - car.s) > o.hl + car.hl + 1 || o.dir < 0 || Math.abs(o.hop - (car.air || 0)) > 1.2) continue;
       const k = G.obb(body, o); if (!k) continue;
       const first = !o.hit; traffic.knock(o);
       const vn = G.bounce(body, o, k, 0.18); changed = true;
+      if (vn > 13 && o.m < 3000 && !o.hop) G.launch(o, Math.min(5.5, 1.6 + (vn - 13) * 0.2), vn > 24 ? Math.sign(o.d - body.d) || 1 : 0);   // a very hard hit lifts light cars, or turns them over
       if (vn > 0.4) hit(vn, k, o, first);
     }
     const ext = Math.abs(sn) * car.hl + Math.abs(c) * car.hw, lo = R.rail + ext, hi = -R.median - ext;

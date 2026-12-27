@@ -49,7 +49,7 @@
     reset(s, d) {
       Object.assign(this, { s, d, psi: 0, vx: 0, vy: 0, r: 0, steer: 0, delta: 0, gear: 0, rpm: this.t.idle, shift: 0, shifted: 0,
         nitro: 0.6, boosting: false, ax: 0, ay: 0, spin: 0, slipR: 0, slipF: 0, wheelspin: 0, brakeOn: 0, throttle: 0,
-        heave: 0, heaveV: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, health: 1, dist: 0, drift: 0, alive: true });
+        heave: 0, heaveV: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, health: 1, dist: 0, drift: 0, alive: true, air: 0, airV: 0, landed: 0 });
       this.susp = [0, 0, 0, 0];
       return this;
     }
@@ -57,7 +57,9 @@
     get speed() { return Math.hypot(this.vx, this.vy); }
 
     step(dt, inp, env) {
-      const t = this.t, m = t.mass, L = t.wb, v = Math.max(this.vx, 0), g = env.grip * t.grip;
+      const t = this.t, m = t.mass, L = t.wb, v = Math.max(this.vx, 0), fly = this.air > 0.03;
+      // Dips press the car into the road, crests let it go light. env.crest: how fast the slope changes, per metre
+      const lift = clamp(v * v * (env.crest || 0), -4, 4), g = env.grip * t.grip * (fly ? 0.04 : 1);
       // Steering: quick in, quicker out, and gentler the faster you go
       const want = clamp(inp.steer, -1, 1), back = want === 0 || Math.sign(want) !== Math.sign(this.steer);
       this.steer = G.approach(this.steer, want, dt * (back ? 11 : lerp(8, 5.2, sat(v / 60))));
@@ -94,8 +96,9 @@
       let F = 0;
       if (this.shift === 0) F = this.throttle * Math.min(t.power * 1000 * 0.9 * this.torque(this.rpm / red) / Math.max(v, 6), m * GR * 1.4);
       if (v * 3.6 > t.top * (wantN ? 1.16 : 1.03)) F = 0;
+      F *= 1 - 0.2 * sat((0.35 - this.health) / 0.35);          // a badly damaged engine loses power
       if (wantN) F += m * (4.6 * t.nitro) * sat(1.25 - v * 3.6 / (t.top * 1.2));
-      const Fz = m * GR + this.down * v * v, xfer = m * this.ax * this.hcg / L;
+      const Fz = m * (GR + lift) + this.down * v * v, xfer = m * this.ax * this.hcg / L;
       const Nf = Math.max(Fz * this.b / L - xfer, Fz * 0.08), Nr = Math.max(Fz * this.a / L + xfer, Fz * 0.08);
       const capF = g * Nf, capR = g * Nr * 1.06;
       const awd = t.drive === 'awd' ? 0.42 : 0;
@@ -125,6 +128,11 @@
       if (this.vx < 0) this.vx = 0;
       this.ax = G.damp(this.ax, axN, 14, dt); this.ay = G.damp(this.ay, ayN, 14, dt);
 
+      if (this.air > 0 || this.airV > 0) {   // thrown into the air by a blast
+        this.airV -= GR * dt; this.air += this.airV * dt;
+        if (this.air <= 0) { this.landed = -this.airV; this.heaveV += this.airV * 0.16; this.pitchV += this.airV * 0.05; this.air = this.airV = 0; }
+      }
+
       // Move along the bend
       const c = Math.cos(this.psi), sn = Math.sin(this.psi), sdot = (this.vx * c - this.vy * sn) / (1 - env.k * this.d);
       this.s += sdot * dt; this.d += (this.vx * sn + this.vy * c) * dt; this.psi += (this.r - env.k * sdot) * dt;
@@ -140,7 +148,7 @@
       const w2 = 118 * soft, cz = 15 * soft, n = env.rough || 1;
       const bump = i => 0.0055 * n * G.noise(this.s * 0.55 + i * 0.7, 11.3 + i * 3) * sat(v / 12) + 0.008 * n * G.noise(this.s * 0.08, 4.1 + (i & 1) * 2);
       const b = [bump(0), bump(1), bump(2) * 0.9, bump(3) * 0.9], k = this.hcg / this.t.wb;
-      const za = (b[0] + b[1] + b[2] + b[3]) / 4 - this.down * v * v / this.t.mass / 160;
+      const za = (b[0] + b[1] + b[2] + b[3]) / 4 - this.down * v * v / this.t.mass / 160 - clamp(v * v * (env.crest || 0), -4, 4) * 0.007;
       this.heaveV += (w2 * (za - this.heave) - cz * this.heaveV) * dt; this.heave += this.heaveV * dt;
       const pT = this.ax * k * 0.022 + (b[0] + b[1] - b[2] - b[3]) * 0.2, rT = -this.ay * 0.0068 / soft + (b[0] + b[2] - b[1] - b[3]) * 0.25;
       this.pitchV += (w2 * 0.8 * (pT - this.pitch) - cz * 0.75 * this.pitchV) * dt; this.pitch += this.pitchV * dt;
