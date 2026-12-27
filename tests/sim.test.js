@@ -122,3 +122,9 @@ test('the autopilot can drive through traffic on bends', t => {
   }
   t.diagnostic(`drove ${total.toFixed(0)} m, ${hits} knocks`); assert.ok(total > 5000); assert.ok(hits < 12, 'hits ' + hits);
 });
+test('the body mends itself slowly after a few calm seconds, and a new hit makes it wait again', () => {
+  const G = globalThis.G, c = new G.Vehicle(G.CARS[0]); c.reset(0, -8); const run = s => { for (let i = 0; i < s * 60; i++) G.heal(c, 1 / 60); };
+  run(1); c.health = .4; run(3.5); assert.strictEqual(c.health, .4); run(6); assert.ok(c.health > .5 && c.health < .65, c.health);
+  c.health -= .2; const h = c.health; run(3.5); assert.strictEqual(c.health, h); run(60); assert.strictEqual(c.health, 1); assert.ok(!c.healing);
+  c.health = 0; c.alive = false; run(20); assert.strictEqual(c.health, 0);
+});

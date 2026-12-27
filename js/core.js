@@ -80,7 +80,7 @@
   const KEY = 'nh-infinity-save-v1';
   const fresh = () => ({
     coins: 0, best: 0, bestDist: 0, runs: 0, car: 'kestrel', owned: ['kestrel'], paint: {}, upgrades: {}, guns: { mg: 0 }, gun: 'mg',
-    settings: { quality: 'auto', time: 'dynamic', weather: 'dynamic', sound: true, music: 0.55, sfx: 0.8, assist: true, camera: 0, shake: true, units: 'km', autofire: false }
+    settings: { quality: 'auto', time: 'dynamic', weather: 'dynamic', sound: true, music: 0.55, sfx: 0.8, assist: true, camera: 0, shake: true, units: 'km', autofire: false, heal: true }
   });
   G.save = fresh();
   G.loadSave = function () {

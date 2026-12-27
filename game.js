@@ -140,7 +140,7 @@
         inp = playing ? g.controls() : g.state === 'menu' ? G.autopilot(car, g.traffic.list, { kmh: 118 }) : { steer: 0, throttle: 0, brake: .25, handbrake: car.vx > 4, assist: false }; g.traffic.update(dt, car, g.war && g.war.hold ? -1 : dens, { k: p.k, slow: 1 - .22 * g.wx.rain - (g.wx.view < 400 ? .15 : 0) });
         for (const o of g.traffic.list) if (o.on && o.dir > 0) { const ds = o.s - car.s; if (ds > 3 && ds < 32 && Math.abs(o.d - car.d) < 1.3 && !o.hit) env.draft = Math.min(env.draft, lerp(.68, 1, ds / 32)); }
         g.hits = 0; const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; g.scr = 0; for (let i = 0; i < n; i++) { P.at(car.s, p); env.k = p.k; env.slope = p.g; car.step(h, inp, env); G.collide(car, g.traffic, (v, c, o, first) => g.hit(v, c, o, first)); }
-        if (g.war) g.fight(dt, inp, dens); if (playing && g.state === 'play') g.scoring(dt, inp); g.voice(dt, p);
+        if (g.war) g.fight(dt, inp, dens); if (playing && g.state === 'play') { g.scoring(dt, inp); g.mend(dt); } g.voice(dt, p);
       }
       if (playing) g.fx.lay(car.s, P, g.r);
       W.update(car.s, g.state === 'play' ? 2.2 : 3.5); g.place(dt, p, inp); g.camera(real, dt, p); g.draw(real, dt, p);
@@ -189,6 +189,10 @@
       if (c.drift && Math.abs(c.vy) > 1.6) { r.drift += dt; r.score += dt * 160; c.nitro = Math.min(1, c.nitro + dt * .06); } else { if (r.drift > .9) this.ui.toast('Slide +' + Math.round(r.drift * 160), 'y'); r.drift = 0; }
       const lv = 1 + Math.floor(c.dist / 1500); if (lv > r.level) { r.level = lv; if (lv % 3) this.ui.banner('Stage ' + lv); } const z = this.W.path.zoneAt(c.s), f = this.W.path.feat(c.s); if (f && r.feat !== f) { r.feat = f; } void z; void inp;
       if (c.shifted > .24) this.sound.play('shift', { vol: .30, gap: .1 }); if (c.throttle < .2 && this.lastTh > .8 && c.rpm > c.t.redline * .62 && c.car.cls !== 'SUV') { for (let i = 0; i < 3; i++) if (Math.random() < .7) this.sound.play('pop', { vol: .16 + Math.random() * .16, delay: .05 + i * .09 + Math.random() * .05, rate: .8 + Math.random() * .5 }); } this.lastTh = c.throttle;
+    },
+    mend(dt) {
+      const c = this.car, was = c.health; if (!G.save.settings.heal) { c.healing = false; return; } G.heal(c, dt);
+      if (c.health > was) { const u = this.model.mat.userData.u.uHurt; u.value *= Math.max(0, (1 - c.health) / (1 - was)); if (c.health === 1) this.model.repair(); }   // scratches fade with it, dents go when it is whole
     },
     got(k) { const r = this.run, c = this.car; if (k === 'coin') { r.coins += 5; r.score += 10; this.sound.play('coin', { vol: .32, rate: 1 + Math.min(.5, (this.coinRun = (this.coinT > U.uTime.value - .7 ? (this.coinRun || 0) + 1 : 0)) * .04) }); this.coinT = U.uTime.value; } else if (k === 'nitro') { c.nitro = Math.min(1, c.nitro + .45); this.ui.toast('Nitro refill'); this.sound.play('buy', { vol: .4 }); } else if (k === 'ammo') { this.war.refill(); this.ui.toast('Ammo refill'); this.sound.play('buy', { vol: .4 }); } else { c.health = Math.min(1, c.health + .3); this.model.mat.userData.u.uHurt.value *= .5; this.ui.toast('Body repaired'); this.sound.play('buy', { vol: .4 }); } },
 
@@ -255,7 +259,7 @@
       const kmh = c.vx * 3.6; R.aberr = damp(R.aberr, this.state === 'play' ? (this.boost || 0) * .75 + sat((kmh - 200) / 200) * .25 : 0, 5, real); R.lens = damp(R.lens, U.uRain.value * (1 - tun) * (hood ? 1 : .42) * (this.state === 'garage' ? 0 : 1), 2, real); this.expo = damp(this.expo || 1, lerp(1 + U.uNight.value * (.60 + this.wx.dark * lerp(.65, .10, this.lampy || 0)), 1.18, tun), 2.2, real);
       R.frame(cam, real, { cubeAt: _b.copy(this.model.root.position).setY(this.model.root.position.y + .85), hide: [this.model.root, this.fx.mesh, this.fx.rain, W.back.visible && G.Q.name === 'medium' ? W.group : this.fx.mesh], expo: this.expo, tunnel: tun, heat: 0, blur: this.state === 'garage' ? 0 : 1 });
       const live = this.state === 'play' || this.state === 'crash' || this.state === 'menu'; this.sound.update({ live, rpm: c.rpm, load: c.shift > 0 ? .1 : sat(c.throttle * 1.05), speed: c.vx * (this.state === 'menu' ? .55 : 1), slip: c.alive ? Math.max(c.slipR, c.slipF * .8, c.wheelspin * .25, c.brakeOn && c.ax < -8 ? .22 : 0) : .4, wet: this.wet * (1 - tun), rain: U.uRain.value, nitro: this.boost || 0, tunnel: tun, scrape: this.scr || 0, near: this.near, inside: hood });
-      if (this.state === 'play') { const r = this.run; this.ui.drive({ score: r.score, dist: c.dist, level: r.level, coins: r.coins, kmh, gear: c.gear, shift: c.shift > 0, rpm: c.rpm / c.t.redline, nitro: c.nitro, health: c.health, combo: r.comboT > 0 ? r.combo : 1, gun: { name: this.war.gun.name, charge: this.war.charge, ammo: this.war.gun.heat ? null : this.war.ammo[this.war.gun.id], hot: this.war.hot && !!this.war.gun.heat } }); }
+      if (this.state === 'play') { const r = this.run; this.ui.drive({ score: r.score, dist: c.dist, level: r.level, coins: r.coins, kmh, gear: c.gear, shift: c.shift > 0, rpm: c.rpm / c.t.redline, nitro: c.nitro, health: c.health, healing: c.healing, combo: r.comboT > 0 ? r.combo : 1, gun: { name: this.war.gun.name, charge: this.war.charge, ammo: this.war.gun.heat ? null : this.war.ammo[this.war.gun.id], hot: this.war.hot && !!this.war.gun.heat } }); }
     }
   };
   const _p = {}, _q = {}, _env = {}, _a = V3(), _b = V3(), _d = V3(), _r = V3(), _v = V3(); void smooth;
