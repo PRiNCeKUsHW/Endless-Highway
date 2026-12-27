@@ -68,7 +68,7 @@
     constructor() { this.raw = {}; this.ctx = null; this.ok = false; this.buf = {}; this.eng = null; this.want = null; this.track = {}; this.last = {}; }
     /* Make the one-shot sounds during loading, so nothing stalls later */
     /* Fetch the music after the game is up. It is a script, not a download, so it also works from a folder. */
-    loadMusic() { const t = document.createElement('script'); t.src = 'assets/music.js'; t.async = true; t.onload = () => { this.mp3 = root.NH_MUSIC; this.decode(); }; document.head.append(t); const r = document.createElement('script'); r.src = 'assets/sounds.js'; r.async = true; r.onload = () => { this.rec = root.NH_SOUNDS; this.recorded(); }; document.head.append(r); }
+    loadMusic() { const t = document.createElement('script'); t.src = 'assets/music.js'; t.async = true; t.onload = () => { this.mp3 = root.NH_MUSIC; this.decode(); }; document.head.append(t); const r = document.createElement('script'); r.src = 'assets/sounds.js?v=2'; r.async = true; r.onload = () => { this.rec = root.NH_SOUNDS; this.recorded(); }; document.head.append(r); }
     /* Recorded guns and explosions replace the made ones as soon as they are ready */
     recorded() {
       if (!this.ok || !this.rec) return; const M = this.rec; this.rec = root.NH_SOUNDS = null;
