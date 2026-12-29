@@ -156,11 +156,6 @@
       for (let i = 0; i < 4; i++) this.susp[i] = b[i];
     }
   }
-  /* The body mends itself: 3 % a second once nothing has hit you for four seconds */
-  G.heal = function (car, dt) {
-    if (car.health < (car.healthWas ?? 1)) car.calm = 0; else car.calm = (car.calm || 0) + dt;
-    car.healing = car.alive && car.health > 0 && car.health < 1 && car.calm > 4; if (car.healing) { car.health = Math.min(1, car.health + .03 * dt); if (car.health === 1) car.healing = false; } car.healthWas = car.health;
-  };
   G.Vehicle = Vehicle;
 
   /* A simple driver, used behind the menu and by the tests */

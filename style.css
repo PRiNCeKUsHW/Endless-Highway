@@ -141,7 +141,7 @@ input[type=range] { width: 100%; accent-color: var(--yellow); height: 28px; touc
 .body-bar i { width: 132px; height: 7px; border-radius: 4px; background: rgba(8, 10, 11, .5); overflow: hidden; }
 .body-bar b { display: block; height: 100%; width: 100%; background: var(--white); border-radius: 4px; transition: width .25s, background .25s; }
 .body-bar b.low { background: var(--red); }
-.body-bar b.heal { background: #5fdc7a; animation: danger .7s infinite alternate; }
+
 .hud-tr { position: absolute; right: var(--padr); top: var(--padt); display: flex; gap: 8px; }
 .hud-tr .coins { background: rgba(12, 14, 15, .55); }
 .icon { width: 46px; height: 46px; border-radius: 10px; background: rgba(12, 14, 15, .55); display: grid; place-items: center; }
