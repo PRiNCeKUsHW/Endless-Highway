@@ -39,7 +39,7 @@ Good to know:
 - To use another repository, upload everything here and keep the folders as they are. `index.html` has to be at the top level.
 - All paths are relative, so the game also works from a subfolder and on any other static host.
 - Keep the empty `.nojekyll` file. It tells GitHub to publish the files exactly as they are.
-- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=12` becomes `?v=13`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
+- When you change a file, also raise the number after `?v=` in `index.html` everywhere it appears (for example, every `?v=13` becomes `?v=14`). Without that, browsers may keep using the old copy for up to ten minutes. Then push, wait a minute and reload.
 
 ## Controls
 
@@ -68,7 +68,7 @@ The game pauses by itself when you switch tabs. On a phone you can slide your th
 - **Red cars** attack from 1 km on. Rammers come up beside you, flash and swerve into you: brake or shoot ahead to make them miss. Gunners get in front and paint a red line on the road before they fire along it: get out of the line. Your gun turns to them by itself, and each has a health bar.
 - **The boss truck** blocks the road at every third stage. It rolls bombs out of the back, with one lane always free, and fires along a red line. Below 40% health it attacks faster. Beat it for coins, ammo and nitro; after about two minutes it gets away.
 - **Coins** lie on the road, and every run also pays out a share of its score. Spend them in the garage.
-- **Damage** adds up with every hit and shows on the car. Only the green crosses on the road repair it, 30% each. The run ends when the body is gone.
+- **Damage** adds up with every hit and shows on the car. Only the green crosses on the road repair it, 30% each; one comes about every 1.7 km. The run ends when the body is gone.
 - **Stages** go up every 1.5 km, and traffic gets denser the further you go.
 - **Weather and time of day** change while you drive. Rain cuts grip and lengthens braking. You can also fix both in the settings.
 

@@ -61,7 +61,8 @@
 
     /* Place coins and other pickups ahead of the car */
     lay(s, path, r) {
-      if (this.next === undefined) this.next = s + 180; while (this.next < s + 520) { const a = this.next, R = G.ROAD.lanes, k = r.int(0, 2), sh = r(); if (this.items.length < 70) { if (r.chance(.20)) this.items.push({ k: r.pick(['fix', 'nitro', 'ammo']), s: a, d: R[k], h: .95 }); else { const to = sh < .4 ? G.clamp(k + (r.chance(.5) ? 1 : -1), 0, 2) : k, n = r.int(6, 10); for (let i = 0; i < n; i++) this.items.push({ k: 'coin', s: a + i * 8, d: G.lerp(R[k], R[to], G.smooth(.2, .8, i / (n - 1))), h: .85 }); } } this.next += r.range(150, 300); } void path;
+      if (this.next === undefined) { this.next = s + 180; this.fixAt = s + r.range(900, 1700); } while (this.next < s + 520) { const a = this.next, R = G.ROAD.lanes, k = r.int(0, 2), sh = r(); if (this.items.length < 70) { const fix = a >= this.fixAt; if (fix) this.fixAt = a + r.range(1100, 2080);   // health at even gaps, about every 1.7 km
+        if (fix || r.chance(.145)) this.items.push({ k: fix ? 'fix' : r.pick(['nitro', 'ammo']), s: a, d: R[k], h: .95 }); else { const to = sh < .4 ? G.clamp(k + (r.chance(.5) ? 1 : -1), 0, 2) : k, n = r.int(6, 10); for (let i = 0; i < n; i++) this.items.push({ k: 'coin', s: a + i * 8, d: G.lerp(R[k], R[to], G.smooth(.2, .8, i / (n - 1))), h: .85 }); } } this.next += r.range(150, 300); } void path;
     }
     clear() { this.items = []; this.next = undefined; for (const p of this.parts) p.t = p.life; this.sa.array.fill(0); this.sa.needsUpdate = true; this.last = [null, null, null, null]; this.skids.position.set(0, 0, 0); }
     shift(d) { for (const p of this.parts) { p.x -= d.x; p.z -= d.z; } this.skids.position.x -= d.x; this.skids.position.z -= d.z; }
